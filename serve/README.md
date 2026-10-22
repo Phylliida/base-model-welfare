@@ -21,6 +21,9 @@ and `serve/loom.sh` run either part in the foreground.
 - Steering from the loom appends exposure rows to `logs/welfare_log.csv`: direction probes -> "Steer from this token", and
   settings -> "Steer generation" (pick a probe, a layer and a strength; Generate then pushes along the probe's activation
   pattern at every token it writes, via `/steer`; vectors from `probes/rollout/probe_patterns`).
+- Settings -> "Guided sampling" (also logged): Generate picks every token among the model's top candidates by the metric
+  in the color menu (tilt: p(token) x exp(strength x z); maximize: the reddest candidate). No push; slower, since every
+  candidate is decoded. Disabled for metrics measured on later text or by gradients.
 - The loom keeps its history in `loom/history.jsonl` (ignored by git). To share a history with another loom checkout,
   symlink it.
 - The all-layer probe bundle (`serve/build/lin_probes.{f32,json}`) is built from `probes/rollout` on first start
