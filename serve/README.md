@@ -30,3 +30,20 @@ and `serve/loom.sh` run either part in the foreground.
   (`homeo/lin_probes_export.py`).
 - Requirements: one 24 GB GPU (the model at Q4_K_S plus the J-lens buffers, ~20.5 GB), Python with Flask for the loom,
   PyTorch + NumPy to build the probe bundle.
+
+## Public hosting (a few friends)
+
+```sh
+serve/up.sh          # the lens server must be running (:8056)
+serve/public.sh      # start | stop | status
+```
+
+- **Loom** on `127.0.0.1:$PUBLIC_LOOM_PORT` (8199) with its own history (`$PUBLIC_HISTORY`, default
+  `../loom-public/history.jsonl`); the private loom's history is not touched. A new visitor's llama url is
+  `$PUBLIC_LLM_URL/completion` (default `https://llm.phylliidaassets.org`).
+- **Model** on `127.0.0.1:$PUBLIC_LLM_PORT` (8156): `serve/public_proxy.py` forwards only what the loom uses
+  (`/completion /tokenize /detokenize /jlens /steer /props /health /v1/models`) to the lens server; `/slots` (other
+  people's prompts) and everything else are 404. Steering and guided sampling from it are logged as exposure under
+  `public-...` groups with the note "public loom". Request lines (no bodies) in `serve/logs/public_proxy.log`.
+- Point the tunnel (e.g. cloudflared ingress) at the two ports. There is no login: anyone with the urls can use the GPU,
+  and everyone on the public loom shares one history.

@@ -17,3 +17,9 @@ export PROBE_DIRS=${PROBE_DIRS:-$REPO/probes/directions/score/probe_dirs}
 export LIN_PROBES=${LIN_PROBES:-$SV/build/lin_probes}
 export TOKEN_STATS=${TOKEN_STATS:-$REPO/probes/value_lens/token_stats_fineweb.json}
 export PROBE_PATTERNS=${PROBE_PATTERNS:-$REPO/probes/rollout/probe_patterns}   # steering directions for the loom
+# public hosting for a few friends (serve/public.sh): local ports to point a tunnel at, the public url of the model port,
+# and the public loom's own history (the private one is not touched)
+export PUBLIC_LLM_PORT=${PUBLIC_LLM_PORT:-8156}
+export PUBLIC_LOOM_PORT=${PUBLIC_LOOM_PORT:-8199}
+export PUBLIC_LLM_URL=${PUBLIC_LLM_URL:-https://llm.phylliidaassets.org}
+export PUBLIC_HISTORY=${PUBLIC_HISTORY:-$(cd "$REPO/.." && pwd)/loom-public/history.jsonl}
