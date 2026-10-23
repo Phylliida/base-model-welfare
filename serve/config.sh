@@ -23,3 +23,8 @@ export PUBLIC_LLM_PORT=${PUBLIC_LLM_PORT:-8156}
 export PUBLIC_LOOM_PORT=${PUBLIC_LOOM_PORT:-8199}
 export PUBLIC_LLM_URL=${PUBLIC_LLM_URL:-https://llm.phylliidaassets.org}
 export PUBLIC_HISTORY=${PUBLIC_HISTORY:-$(cd "$REPO/.." && pwd)/loom-public/history.jsonl}
+# the private loom on the LAN (serve/lan.sh): the private history, the model served from the loom's own address (one port
+# for other machines), and it answers only this machine and $LAN_ALLOW
+export LAN_LOOM_PORT=${LAN_LOOM_PORT:-5001}
+export LAN_ALLOW=${LAN_ALLOW:-10.0.0.0/24}
+export LAN_HISTORY=${LAN_HISTORY:-$(cd "$REPO/.." && pwd)/minloomwebui/history.jsonl}

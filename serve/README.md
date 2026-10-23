@@ -47,3 +47,16 @@ serve/public.sh      # start | stop | status
   `public-...` groups with the note "public loom". Request lines (no bodies) in `serve/logs/public_proxy.log`.
 - Point the tunnel (e.g. cloudflared ingress) at the two ports. There is no login: anyone with the urls can use the GPU,
   and everyone on the public loom shares one history.
+
+## Private loom on the LAN
+
+```sh
+serve/lan.sh         # start | stop | status
+```
+
+- The loom on `0.0.0.0:$LAN_LOOM_PORT` (5001) with the private history (`$LAN_HISTORY`); other loom servers can use the
+  same file at the same time (appends are locked, entry numbers stay unique).
+- The lens server's endpoints are served from the loom's own address, so another machine on the network only needs
+  port 5001 (the lens server's 8056 need not be open), and entries made elsewhere (llama url `127.0.0.1:8056`) still work.
+- It answers only this machine and `$LAN_ALLOW` (default `10.0.0.0/24`), and refuses requests forwarded by a proxy or
+  tunnel; no password. The port must be open in the firewall for other machines (5001 is).
