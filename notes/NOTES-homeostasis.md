@@ -1085,6 +1085,11 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
 
   So any comparison between branches (K1/K2) must decode all arms with the same batch shape. Never compare a branch against the main pass.
 
+- **Decode cost against the number of parallel branches** (2026-11-11, `llama-batched-bench`, GLM-4-32B Q4_K_S, one 3090, flash attention, unified KV, 32-token prefix + 16 steps): 1 branch 25 ms per step; 4: 33; 16: 41; 32: 47; 64: 68; 128: 119; 256: 245 ms.
+  - Up to ~32 branches decode almost free (memory-bound).
+  - Beyond ~64 the cost is linear: ~1050 new tokens/s, against ~1450 tokens/s for prefill (one sequence or a tree in one pass).
+  - The run took GPU0's fan to 48% (60 °C).
+
 ## Tooling
 
 - `llama.cpp/tools/homeo/homeo-capture`: libllama, KV branching with `seq_cp`, `cb_eval` capture of `l_out-N`. Writes `labels.bin`, `samples.bin`, `acts_L*.f16`, `meta.json`.
