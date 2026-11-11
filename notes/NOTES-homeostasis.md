@@ -1067,6 +1067,11 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
     - **Top 512 tokens** (2026-11-11, llama.cpp 66f8d4531, loom 2023c95; now the default: top_p 1; the interference check decodes the top 32 and reports their mass, 16-86% at these steps).
       - Without keep length, flat steps (50-100 effective tokens) shrink the input to 0.12-0.15 of a token's length, and the readout drifts into Vietnamese function words (" để trong với ...").
       - With keep length it stays English and collapses to the top token at moderately peaked steps (TV to the top token 0.02-0.08), but acts like no checked token at very flat steps (85-170 effective tokens; TV to the top 0.84-1.0). Readout: " a , a most is a own, It is a place, the world".
+    - **The last residual fed back as the next input** (Coconut-style, untrained; llama.cpp 60eb61992, loom ad228a1): "Q: Who are you?\nA: I am".
+      - The last-layer output has cosine ~0 (|cos| <= 0.02) with the input embedding of the token it predicts, and with the weighted sum: GLM-4's untied output space is orthogonal to its input space.
+      - Raw: its length is ~1200x a token embedding at step 0 and grows by ~730x per step (each position's residual starts from the previous one). The readout degenerates to "a a a aaaaaaaaaaaaa" (loop endpoint at 16 steps).
+      - After the final norm, rescaled to embedding length: bounded, but it acts like no candidate (TV to the top token 0.9 early). Entropy is 5-9 nats, and the readout is fragments (",,,,s mon mon son son ...").
+      - So the output vector is unreadable as an input without a learned map. Softmax-then-embed (the weighted sum) is the vocabulary's translation from output space to input space, which is why it at least partly works.
     - **So far, mixture semantics fail.** Probability-weighted inputs read as their top token or as a class centroid, not as a weighted mixture (cf. "Soft Thinking" collapse).
 - **Next: layer sweep.** All 61 layers, ~10k continuations on fresh prompts, window 13-31 only (~15 GB): per-layer spectra and capacity profiles. Then deep runs at the interesting layers. The user wants the same results at every layer eventually.
 
