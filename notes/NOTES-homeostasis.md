@@ -1064,6 +1064,9 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
     - **Peaked steps collapse to the top token.** For example, " a" 0.47 / " the" 0.17 / " an" 0.12: TV to " a" alone 0.09 (0.02 with keep length), TV to the mixture 0.41.
     - **Flat steps (15-24 effective tokens) without length matching act like no candidate.** TV to the top token 0.6-1.0, to the nearest 0.3-0.6. The mean of ~15 near-orthogonal embeddings is ~0.25 of their length.
     - **With keep length, flat steps act like a single low-weight "prototype" member.** For example, " creator" at weight 0.04-0.08 for a mixture of person nouns, TV 0.04-0.14. The readout becomes an enumeration (" a writer, a student, a seeker, a dream, a friend,"), and interference falls from 0.6 to 0.2 as the list settles.
+    - **Top 512 tokens** (2026-11-11, llama.cpp 66f8d4531, loom 2023c95; now the default: top_p 1; the interference check decodes the top 32 and reports their mass, 16-86% at these steps).
+      - Without keep length, flat steps (50-100 effective tokens) shrink the input to 0.12-0.15 of a token's length, and the readout drifts into Vietnamese function words (" để trong với ...").
+      - With keep length it stays English and collapses to the top token at moderately peaked steps (TV to the top token 0.02-0.08), but acts like no checked token at very flat steps (85-170 effective tokens; TV to the top 0.84-1.0). Readout: " a , a most is a own, It is a place, the world".
     - **So far, mixture semantics fail.** Probability-weighted inputs read as their top token or as a class centroid, not as a weighted mixture (cf. "Soft Thinking" collapse).
 - **Next: layer sweep.** All 61 layers, ~10k continuations on fresh prompts, window 13-31 only (~15 GB): per-layer spectra and capacity profiles. Then deep runs at the interesting layers. The user wants the same results at every layer eventually.
 
