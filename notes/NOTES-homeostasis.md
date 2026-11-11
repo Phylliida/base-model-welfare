@@ -1073,6 +1073,30 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
       - After the final norm, rescaled to embedding length: bounded, but it acts like no candidate (TV to the top token 0.9 early). Entropy is 5-9 nats, and the readout is fragments (",,,,s mon mon son son ...").
       - So the output vector is unreadable as an input without a learned map. Softmax-then-embed (the weighted sum) is the vocabulary's translation from output space to input space, which is why it at least partly works.
     - **So far, mixture semantics fail.** Probability-weighted inputs read as their top token or as a class centroid, not as a weighted mixture (cf. "Soft Thinking" collapse).
+- **Exploration with weighted walkers** (2026-11-11; llama.cpp 96ac97113). Toward discovering the persona distribution of "Q: Who are you?\nA: I am" without brute-force rollouts.
+  - `/steer` with `"explore"`: walkers are sequences sharing the text in the unified KV cache, each with a probability weight; one batch per step. Methods:
+    - "we": weighted ensemble (Huber & Kim 1996). Bins are made on the fly from an exponential moving average (rate 0.25) of L40, standardized; the novelty radius is the median walker distance at the first round. Every 4 tokens, crowded bins merge walkers and sparse bins split them.
+    - "fc": optimal resampling for discrete states (Fearnhead & Clifford 2003). Every step, each walker's top 64 children plus its tail are candidates weighted w p(x). The tail is split into pieces of about 1/walkers, with stratified token draws. Heavy candidates are kept; the rest are resampled with weight c.
+    - "plain": the baseline.
+  - All three keep the weights unbiased (total weight 1.000000 in every run). Walkers carry exact per-token log p, and `history` returns every visited node. Speed: 64 walkers x 32 tokens in ~4 s; back-to-back runs took the GPU1 fan to 48%, so space them out.
+  - Validation: 4 seeds x 64 walkers x 32 tokens per method. Discovery counts every visited node; the estimate for a k-token opening is read from the population at step k (scoring only the final survivors penalizes resampling through path degeneracy).
+
+    | depth | method | exact mass visited | sum of squared errors of the estimates |
+    |---|---|---|---|
+    | 1 | fc | 0.57 | 0.006 |
+    | 1 | we | 0.49 | 0.008 |
+    | 1 | plain | 0.49 | 0.012 |
+    | 2 | fc | 0.067 | 0.0143 |
+    | 2 | plain | 0.055 | 0.0157 |
+    | 3 | fc | 0.021 | 0.0152 |
+    | 3 | plain | 0.018 | 0.0159 |
+    | >= 5 | all | ~0 (every sample is a new sequence) | floor 1/64; we 0.04 |
+
+    Rare first tokens (p < 1e-4) visited: fc 11.8, we 14.0, plain 11.0.
+  - Two mistakes, now fixed:
+    - fc first put each walker's whole tail into one candidate, so one walker carried ~0.39 of the weight on one tail token (depth-1 error 0.15).
+    - The first scoring used only the final population.
+  - Reading: at the token level the branching is so wide that by depth 3 plain samples are all distinct. fc gives a modest, consistent gain (exact head, lower error); we with local L40 bins helps only at depth 1. Whether rebalancing pays off has to be measured at the persona level, where samples do repeat. That needs persona-level features (a long-window average) for the bins and a reference clustering from a large plain sample.
 - **Next: layer sweep.** All 61 layers, ~10k continuations on fresh prompts, window 13-31 only (~15 GB): per-layer spectra and capacity profiles. Then deep runs at the interesting layers. The user wants the same results at every layer eventually.
 
 ## Measured instrument facts
