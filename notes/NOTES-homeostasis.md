@@ -1097,6 +1097,12 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
     - fc first put each walker's whole tail into one candidate, so one walker carried ~0.39 of the weight on one tail token (depth-1 error 0.15).
     - The first scoring used only the final population.
   - Reading: at the token level the branching is so wide that by depth 3 plain samples are all distinct. fc gives a modest, consistent gain (exact head, lower error); we with local L40 bins helps only at depth 1. Whether rebalancing pays off has to be measured at the persona level, where samples do repeat. That needs persona-level features (a long-window average) for the bins and a reference clustering from a large plain sample.
+- **Top-N beams in the loom** (2026-11-11; llama.cpp e84f5438d). `/steer` explore with method "beam" keeps the N continuations with the highest exact joint probability at every depth. Loom settings -> "Probability mass (top N)"; the drawer has three views: mass held per depth (log), the prefix tree with every prefix's probability and its share of the final mass, and the final sequences. Clicking a branch continues from it.
+  - "Q: Who are you?\nA: I am", N = 200, 24 tokens (6.2 s, ~250 ms per token).
+    - The top 200 hold 68% of the probability at depth 1, 25% at 2, 11% at 3, 3% at 5, 0.5% at 10, 0.04% at 24.
+    - From depth 3 on, the single most likely continuations are memorized chat-assistant identities: " an AI assistant created by DeepSeek to be helpful, harmless, and honest", and " ChatGPT, a large language model trained by OpenAI, based on the GPT-3.5 architecture." (3.1e-5).
+    - At depth 24 the first token " Chat" (p 0.002) holds 56% of the top-200 mass and " an" (0.069) 36%; " a" (0.255) holds 4.5% and " the" (0.095) nothing.
+    - Mode against mass: low-entropy memorized strings win the top N at depth, while the bulk of the probability (" a [profession] ...") is spread over far more continuations than any N can hold.
 - **Next: layer sweep.** All 61 layers, ~10k continuations on fresh prompts, window 13-31 only (~15 GB): per-layer spectra and capacity profiles. Then deep runs at the interesting layers. The user wants the same results at every layer eventually.
 
 ## Measured instrument facts
