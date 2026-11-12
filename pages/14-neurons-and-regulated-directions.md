@@ -1,0 +1,70 @@
+# Neurons, the neuron-lens port and the regulated directions
+
+[Back to index](../README.md) · Related: [J-lens, R-lens, S-lens](03-jlens-and-rlens.md), [closed-loop regulation](06-closed-loop-regulation.md), [tooling](11-tooling-and-methodology.md)
+
+## The neuron-lens port (planned 2026-11-11, partly built 11-12)
+
+**Goal.** The user asked what it would take to reproduce stdlogits/neuron-lens on GLM-4-32B-Base. That project is a per-neuron catalog: every MLP neuron's top firings, its lens reads (what it reads, what it writes), drivers, weight edges between neurons, and labels.
+
+**The plan.** A read-only agent wrote `base-model-welfare/notes/neuron-lens-port-plan.md` (~1,400 lines) from their source (`neuron-lens-src/`, commit `849bfe1`; never executed) and their released parquet schemas. It covers the stages, the exact export format their site builder consumes, costs on our hardware, and the mismatches.
+
+**The user's decisions (11-11 evening):**
+- **First aim:** see whether this is insightful for our own work; a shareable catalog comes later.
+- **Corpora:** lenses on our rollouts; activations on rollouts + FineWeb. DCLM, their four activation corpora and the exact export only if we decide to share; the user knows the authors and would send them the export.
+- **Details:** no `[gMASK]<sop>` prefix; copying their MIT code with notice is fine; labels later with the user's own local model.
+- **Extra lens fits:** approved, with both sites and exact basis probing (code in llama.cpp `3b38d0b5e`, script `runs/lensfit_mid.sh`, not run yet).
+
+**Lean first pass.** Stage 1 weight reads with the existing lenses, stage 2 activation pass, then look at the neurons behind our own results. The lens reads turned out unreliable at depth ([page 03](03-jlens-and-rlens.md), "Lens reliability"), so the lens-free parts carry the first results.
+
+## The activation pass (2026-11-12)
+
+`tools/homeo/homeo-neurons` (llama.cpp `601356c24`) runs a libllama forward and captures `ffn_swiglu` (silu(gate)·up) of all 61 blocks through the eval callback. Outputs are requested at every position; otherwise the last block keeps only the output rows.
+
+Per neuron and pole (± activation), over positions ≥ 1, it keeps:
+- sum and sum of squares;
+- counts on neuron-lens's quarter-octave grid, binned from the bf16 bit pattern as theirs is;
+- the top 32 documents by the document's extreme position (their "top firings").
+
+The run:
+- **Corpus:** all 1,970 rollout windows plus 6,000 FineWeb windows of 256 tokens, 2,032,350 positions.
+- **Speed:** ~575 tok/s per GPU; 29 minutes on both GPUs.
+- **State:** `neuronlens/acts/neurons.s{0,1}.bin`, 1.9 GB each.
+- **Query tool:** `homeo/neurons_query.py` (`--neuron L:J`, `--random L N`, `--direction NAME`). It reports act_top (median of the top 24, as theirs), rate past act_top/4, mean / std, and top contexts.
+- **Exposure:** one dose-0 informational row.
+
+## Regulated directions are mostly single big neurons (2026-11-12)
+
+**Alignment, from the weights alone** (`homeo/direction_neurons.py`, `neuronlens/direction_neurons.json`). For each of the 183 regulated directions of [page 06](06-closed-loop-regulation.md) (`probes/directions/score/probe_dirs`): the best |cos| between u and a neuron's write (γ_post_ffw ⊙ W_down column) in blocks L-2..L. Chance is 0.054.
+- Pushback directions: median 0.31; 88% above 0.2, 28% above 0.4.
+- Amplify directions: median 0.26; 77% above 0.2, 9% above 0.4.
+- A few neurons account for whole families across consecutive blocks: L51:6232 (L51/52/53 pushback, L53 amplify), L55:20795 (L55/56), L30:19426 (L30/31/32 pushback), L29:4817, L37:2791 (the "proper names" pushback family). The best single case is L56.pushback.0 vs L55:20795, |cos| 0.61.
+- Readers (gate rows in blocks L+1..L+3) align only weakly, median 0.11.
+
+**No direct feedback loop.** The writer neurons do not read their own direction: cos(gate row, u) and cos(up row, u) are ≈ 0, at chance. The pushback is not a "too much u → write −u" unit; it routes through other features or attention.
+
+**What they fire on** (`runs/lens_diag/analysis_regulation_neurons.txt`). Several match their direction's family label:
+
+| neuron | pole | fires on |
+|---|---|---|
+| L35:9267, L37:2791 ("proper names" writers) | − | name pieces: Carl[[ Black]], Ed[[ Block]], Giol[[ito]], Jyoth[[i]], Sh[[yn]]karenko |
+| L39:16928 | − | a looping rollout's repeated lines |
+| L36:11854 | + | a repeated list line |
+| L30:19426 | − | a phone-number line that a rollout repeats |
+| L51:6232 | + | spam and word salad (act_top 19.5, rate 3%) |
+| L55:20795 | + | word salad |
+| L55:20795 | − | before curly-apostrophe contractions |
+| L45:16367, L60:3040 | + | spam and word salad |
+| L29:4817 | − | the close of quoted speech and dialogue turns (act up to 26) |
+| L54:14643 | + | patent reference numerals |
+| L60:6956 | + | Chinese academic prose |
+
+**Caveat.** These are unusually large writers: act_top 4-33 against 0.8-3.5 for random block-40 neurons, and std often 10-25× larger. Directions found from residual-stream dynamics gravitate to large-variance writes, so part of the alignment reflects size rather than special regulation machinery.
+
+**Reading.** The picture fits the earlier result that what the model's writing pushes back on is text structure: repetition, quality, segment boundaries.
+
+## Not done yet
+
+- Stage 1 weight reads at scale.
+- Drivers, edges, sources.
+- The `mid` / basis lens refits, the export, labels.
+- A per-neuron causal test: do the writer neurons carry the pushback, by ablating or clamping them under the plan-B probing?

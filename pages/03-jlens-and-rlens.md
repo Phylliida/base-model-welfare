@@ -41,8 +41,8 @@ The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean o
 | `jlens_rollout_w128.jlns` | J-lens, xpos, target block 59 | `rollout_ids.bin` (393,217 tokens of model rollouts), 2,000 windows | 128 | 40,000 / 4,440,000 | 10-02 |
 | `rlens_rollout_w128.jlns` | R-lens, xpos, target block 59 | `mixed_ids.bin` (504,498 tokens), 2,000 windows | 128 | 40,000 / 4,440,000 | 10-06 |
 | **`rlens_rollout_mixed.jlns`** | **R-lens, xpos, target block 59, skip 16** | **`mixed_ids.bin`, continued to 3,930 windows** | **128** | **57,160 / 6,344,760** | **10-07** |
-| `lensfit/slens_rollout_mixed.jlns` (big disk, not `/mnt`) | S-lens, xpos, skip 16, all 61 blocks | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | running since 11-11 18:00 |
-| `lensfit/rlens_rollout_mixed_v2.jlns` | R-lens with the fixed backward, xpos, target 59, skip 16 | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | queued after the S-lens |
+| `lensfit/slens_rollout_mixed.jlns` (big disk, not `/mnt`) | S-lens, xpos, skip 16, all 61 blocks | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | 11-11 23:02 (halves kept as `keep.*`) |
+| `lensfit/rlens_rollout_mixed_v2.jlns` | R-lens with the fixed backward, xpos, target 59, skip 16 | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | 11-12 ~14:30 (see "Lens reliability") |
 
 The served file is `rlens_rollout_mixed.jlns` (backup in `/data2/homeo/artifacts/jlens/`). Its corpus `mixed_ids.bin` is the concatenation of `rollout_ids.bin` (the 192 FineWeb-seeded rollouts of `data/rollouts.jsonl`, ~2k tokens each, generated 2026-09-30 by `gen_rollouts.py`) and `rollout_ml_ids.bin` (54 rollouts from 18 hand-written multilingual seeds in `data/ml_seeds.txt`, `data/rollouts_ml.jsonl`, 2026-10-05). **Caveat found on 2026-10-13 and again on 10-20:** `gen_rollouts.py` never set `min_p`, so llama-server's default `min_p 0.05` truncated every one of these rollouts (mean surprisal 0.51 nats against mean entropy 0.70; only 0.15% of tokens above 5 nats). The lens was therefore fitted on slightly sharpened model text, not on pure ancestral samples. `gen_rollouts.py` was fixed on 2026-10-20 ([tooling](11-tooling-and-methodology.md)); the lens was not refitted.
 
@@ -89,6 +89,45 @@ Two numerical details:
 - Estimated ~4.6 h + ~9.1 h.
 - A crashed shard resumes from its checkpoint, with half its batch after two failures.
 
+## Lens reliability (2026-11-12)
+
+The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 256 random MLP neurons per block, does a neuron's top read token agree between two independent fits?
+- **S read:** c·K(e_v − ē), c from the gate and up rows times γ_ffn.
+- **R write:** W_U · norm(J w), w = γ_post ⊙ W_down column.
+
+**Read agreement (top-1 / top-10):**
+
+| lens and fit pair | blocks 5-20 | block 30 | block 40 | block 43 | blocks 50-55 |
+|---|---|---|---|---|---|
+| old (served) R-lens, windows 0-1,999 vs 2,000-3,929 | 0.01-0.05 / ≤0.08 | 0.10 / 0.16 | 0.16 / 0.24 | 0.29 / 0.37 | 0.45-0.48 / 0.54-0.56 |
+| J-lens, rollout fit vs FineWeb fit | ~0 | 0.14 / 0.19 | 0.12 / 0.18 | 0.22 / 0.30 | 0.47-0.60 / 0.61-0.70 |
+
+- **2026-11-11 S-lens**, even vs odd windows: 0.62 at block 1, 0.09 at block 2, ~0 from block 4.
+- **neuron-lens's Qwen lenses:** 0.89-0.99.
+- **So** the loom's lens readouts at mid layers (around block 40, where our probes are) are mostly noise. Only the last ~10 blocks are half-reliable. The J-lens is no better, so the LRP rules are not the cause.
+
+**Signal vs noise** (the inner product of two independent halves estimates the true norm, `runs/lens_diag`, scratch `snr.py`).
+- R-lens off-diagonal signal-to-noise: ~1 at block 20, 1.5-2.8 from block 40.
+- The identity (diagonal) part is solid except at block 0.
+- S-lens: clean only at block 0; deeper, noise is 1.5-11× the signal.
+- The per-window spread r (a window's position-summed Jacobian vs the corpus mean), implied by the random-probe noise:
+  - R: 2.7 at block 5, 2.2 at block 20, 0.8 at block 40, ~0 at block 50+. So R's deep blocks are probe-noise limited, and exact probing helps a lot there (24 exact windows ≈ 0.16 relative noise at block 40, against 0.4 for 63k random probes).
+  - S: 3-8, window-limited.
+
+**Per-window Jacobian norms** (`jlens-fit --window-norms`, all 3,941 windows, 2 random probes each; `homeo/window_norms_analysis.py`; `runs/lens_diag/analysis_window_norms_{S,R}.txt`).
+- **S-lens: an extreme heavy tail.** From block 2 on, the top 1% of windows (~40) carry 91-98% of sum ‖K_w‖², and the maximum is 100-570× the median. Window 1081 (Spanish biographical prose) alone is 6× the runner-up.
+  - Most of the mass is in odd windows (74-91%), which explains the S-lens halves' asymmetry.
+  - Not repetitive text: correlation with copyability ≈ 0. The top windows are ordinary prose in several languages.
+  - Block 0 is normal (top 1% = 3%).
+- **R-lens: no heavy tail.** The top 1% hold 1-14%; max/median ≤ 16 at block 0 and ~1.2 at block 59. Its noise is ordinary sampling spread.
+- **Not the cause:**
+  - per-position residual norms (rollout-probe captures: the top 1% of positions hold 1-5% of the sum of rms² at every block);
+  - GLM's massive-activation dimensions (dim 4053 carries ~46% of the median position's |h|² at block 50, but excluding the top 20 rows leaves the S split-half unchanged).
+- **Open:** whether the S monsters are real Jacobians or an LRP-rule artifact (the LN rule holding 1/rms fixed at a near-zero-norm vector). The test is the K-lens (true derivatives) on the same windows.
+- **Either way the remedy looks cheap:** excluding or down-weighting the top ~1-2% of windows removes over 90% of the S noise variance.
+
+**Overnight incident.** The old fused gate/up activation views made the LRP backward read forward values through ggml's `0 * src` view backward. The pinned overnight binary hit NaN on window 455 (shard 1) and window 2736 (shard 0), where that graph's drifting forward overflowed. Both shards were resumed on the current binary, which uses weight views and a backward-only pass checked to read no forward value. The R refit's shard 0 sat idle 05:40-12:17 because the watcher followed only shard 1.
+
 ## Code and commits
 
 On the fork's `j-lens` branch, all 2026-09-27/28:
@@ -102,6 +141,9 @@ On the fork's `j-lens` branch, all 2026-09-27/28:
 - On branch `homeostasis`, 2026-11-11:
   - `a6343f168`: S/K-lens forward-mode fits, the R-lens backward linearized at the true forward, `--shard`, `--acc-batch`, kind and shard in the trailer, checkpoints that survive a full disk, llama-server and jlens-readout refusing S/K files.
   - `00c5dbc80`: leaner R-lens fit graphs.
+  - `3b38d0b5e`: `--mid` (the MLP-input site, a second file), `--basis` (exact probing, in-graph position sums), backward-only R passes (625 → 507 ms per probe).
+  - `c71f95da7`: `--window-norms`, `--max-block` (S blocks [0, N], 3× cheaper at 20), and F16 tensor-core tangent matmuls with F32 accumulation (S passes 1.5× faster; S vs R 6.0e-4 / 4.9e-4).
+  - `601356c24`: `homeo-neurons` ([page 14](14-neurons-and-regulated-directions.md)).
   - base-model-welfare `148856b` and `0977736`: fit scripts, `jlns_merge.py`, the chain.
 
 Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJPs against a reference dump), a "dt rmsinv self-check" at the start of each R-lens fit (max relative error 1.5e-7 in `fit_rlens_rollout.log`), and `jlens-fattn-test` (flash attention). The homeostasis sessions added to the same graph code: `jlens_build_forward_steer` (a learnable vector after one block, 10-14), the per-position steering slot (10-15), the chunked forward with explicit attention and the backward sweep for the exact value lens (`jlens-value.cpp`, `jlens_build_upper_chunk`, `jlens_build_chunk_forward`, 10-17), branch gradients through all 61 blocks in chained groups (10-17), block outputs from the upper chunk (`l_out`, for homeo-score, 10-19) and per-layer linear probes accumulated inside the forward graph (`lin_w`, 10-21).

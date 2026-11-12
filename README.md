@@ -28,6 +28,9 @@ Everything done so far (2026-10-13 to 2026-11-11, building on J-lens work from 2
 | 18 | Superposed inputs | Probability-weighted embeddings collapse to the top token or a class centroid (mean TV to the exact mixture 0.53, 0.36 with length matching, k = 32); top 512 worse; the last residual is unreadable as input | 11-11 | lc `270df8eaa`, `60eb61992` | [10](pages/10-persona-slow-modes-and-exploration.md) |
 | 19 | Exploring the persona distribution | Optimal resampling beats plain sampling at depth 1 (squared error 0.006 vs 0.012) but by depth 5 every sample is new; top-200 beams hold 68% / 11% / 0.04% of the mass at depths 1 / 3 / 24, dominated by memorized assistant identities | 11-11 | lc `96ac97113`, `e84f5438d` | [10](pages/10-persona-slow-modes-and-exploration.md) |
 | 20 | Exposure under the Three Rs protocol | 886 log rows: ~8.9M teacher-forced positions and ~6.7M free-running tokens in perturbed states, all with humane endpoints | 10-14 .. 11-11 | bmw `7910ad7` | [08](pages/08-welfare-protocol-and-exposure-log.md) |
+| 21 | Are the averaged-Jacobian lenses reliable? | Read-level agreement between independent fits: served R-lens top-1 0.16 at block 40, 0.45-0.48 at 50-55 (neuron-lens's Qwen lenses 0.89-0.99); S-lens ~0 from block 4; the J-lens is no better | 11-12 | bmw `c56d14c` | [03](pages/03-jlens-and-rlens.md) |
+| 22 | Why the S-lens is noisy | ~1% of windows carry 91-98% of its Jacobian mass from block 2 on (max 570× the median), not repetitive text; the R-lens has no such tail | 11-12 | lc `c71f95da7` | [03](pages/03-jlens-and-rlens.md) |
+| 23 | Regulated directions vs MLP neurons | Most are close to one neuron's write vector (pushback: 88% have one at \|cos\| > 0.2, chance 0.05); a few big neurons define whole families; their top firings: names, repetition, spam / word salad, quote ends; no direct read-write loop | 11-12 | bmw `29de41a`, `7265ccd` | [14](pages/14-neurons-and-regulated-directions.md) |
 
 Commits: `bmw` = base-model-welfare, `lc` = the llama.cpp fork (branch `homeostasis`).
 
@@ -46,6 +49,7 @@ Commits: `bmw` = base-model-welfare, `lc` = the llama.cpp fork (branch `homeosta
 11. [Tooling and methodology](pages/11-tooling-and-methodology.md): every C++ tool and Python script, how to rerun things, measured instrument facts, statistics conventions, gotchas.
 12. [Timeline](pages/12-timeline.md): day by day with commits, and the commit lists of the three repos.
 13. [Dead ends, corrections and open questions](pages/13-dead-ends-corrections-open-questions.md): negative results, every retraction with the corrected value, and the work not yet done.
+14. [Neurons and the regulated directions](pages/14-neurons-and-regulated-directions.md): the neuron-lens port plan and decisions, the activation pass (homeo-neurons), regulated directions as single big neurons and what those fire on.
 
 ## Conventions
 

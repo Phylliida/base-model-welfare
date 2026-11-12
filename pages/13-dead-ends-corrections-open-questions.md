@@ -93,7 +93,12 @@ Also worth knowing: the memory note `homeostasis-research-goal.md` and early rep
 - Persona-level validation of exploration (reference clustering of ~2,000 plain rollouts); a loom regions view; a per-layer comparison of superposed vs candidate states; a KV-shared branch set with merging and unbiased tail pruning; the merge-vs-exact measurement.
 
 **Tooling and housekeeping**
-- The neuron-lens port and an early-layer S-lens (scoped, awaiting decisions on GPU time and labels).
+- The neuron-lens port: plan and decisions done, activation pass done; weight reads, drivers, edges, sources, the export and labels not yet ([page 14](14-neurons-and-regulated-directions.md)).
+- Lens reliability ([page 03](03-jlens-and-rlens.md)):
+  - Are the S-lens's monster windows real or an LRP-rule artifact? The test is the K-lens on the same windows.
+  - Then a trimmed / robust S fit, and the `mid` / exact-basis refits (`runs/lensfit_mid.sh`, ready).
+  - The served R-lens's mid-layer readouts in the loom are mostly noise. The loom could show a reliability marker, or switch to a better-fitted lens once one exists.
+- Do the regulation directions' writer neurons carry the pushback? Ablate or clamp them under the plan-B probing.
 - Whether to refit the J-lens on pure ancestral samples (not proposed in the sessions; noted here because the served lens was fitted on min_p-clipped rollouts).
 - `/dev/shm/rollprobe_kernels` (128 GB) is kept until the user says to free it.
 - The homeo-ident exposure-row date bug.
