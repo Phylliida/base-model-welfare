@@ -1133,7 +1133,20 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
     - The best single case: L56.pushback.0 vs L55:20795, |cos| 0.61.
   - **No direct loop:** the writer neurons do not read their own direction (cos(gate row, u) and cos(up row, u) ≈ 0, at chance). The pushback is not a "too much u -> write -u" unit; it routes through other features or attention.
   - **Readers** (gate rows in blocks L+1..L+3) align only weakly (median 0.11).
-  - What these neurons fire on comes from the activation pass (`homeo-neurons`, `homeo/neurons_query.py --neuron L:J`).
+  - **What they fire on** (activation pass 2026-11-12: `homeo-neurons` over the 1,970 rollout windows + 6,000 FineWeb windows of 256 tokens, 2.03M positions; state in `neuronlens/acts/neurons.s{0,1}.bin`; `runs/lens_diag/analysis_regulation_neurons.txt`). Several match their direction's family label:
+    - "Proper names" writers fire on name pieces (- pole):
+      - L35:9267: Carl[[ Black]], Ed[[ Block]], Giol[[ito]]
+      - L37:2791: Jyoth[[i]], Sh[[yn]]karenko
+    - Repetition and loops:
+      - L39:16928 (-): a looping rollout's repeated lines
+      - L36:11854 (+): a repeated list line
+      - L30:19426 (-): a phone-number line a rollout repeats
+    - Spam / word salad: L51:6232 (+, act_top 19.5, rate 3%), L55:20795 (+), L45:16367, L60:3040.
+    - Segment boundaries: L29:4817 (-, act up to 26) at the close of quoted speech and dialogue turns.
+    - Patent reference numerals: L54:14643.
+    - Chinese academic prose: L60:6956 (+).
+  - **Caveat:** these neurons are big writers: act_top 4-33 against 0.8-3.5 for random block-40 neurons, std often 10-25× larger. Directions found from residual-stream dynamics gravitate to large-variance writes, so the alignment partly reflects size rather than special regulation machinery.
+  - Still, the picture fits the earlier finding that what the model's writing pushes back on is text structure: repetition, quality, segment boundaries.
 - **The lenses are mostly noise below the last ~10-15 blocks** (2026-11-12).
   - **Read-level agreement** (`homeo/lens_read_agreement.py`, 256 random MLP neurons per block): does the same neuron's top token agree between two independent fits?
     - **Old (served) R-lens**, windows 0-1,999 vs 2,000-3,929, write reads:
