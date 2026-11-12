@@ -14,7 +14,7 @@ the average input-output Jacobian over a text corpus (prompts, source positions,
 
 The **R-lens** is the same transport fitted with an LRP-style backward ("relevance" rules, `jlens_build_forward_lrp` in `jlens.h`): RMSNorm uses the LN-rule (its inverse norm is a detached leaf) and SwiGLU uses an identity-plus-half rule (0.5 (g sig(g)) up_detached + 0.5 silu(g) u). The forward value is unchanged; only the backward differs. The user calls the served matrix "the r-lens"; the loom and the server treat both kinds of file the same way.
 
-The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean over t of sum over s <= t of dh_L(t)/de(s); Vogel's K-lens under RelP rules, the transpose of the R-lens). On Qwen3 it is strong only at layers 0-8; for GLM it would cover roughly layers 0-15 of 61 and is not useful for the L40-43 probes. Proposed together with a port of the `stdlogits/neuron-lens` pipeline (17 scripts, Qwen3-8B / Gemma only; would need GLM-4 support, the ~64 GB HF weights and about a week of both GPUs); the user agreed to the plan in principle ("ideally we can use our existing dataset too"), but no agent was launched.
+The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean over t of sum over s <= t of dh_L(t)/de(s); Vogel's K-lens under RelP rules, the transpose of the R-lens). On Qwen3 it is strong only at layers 0-8; for GLM it would cover roughly layers 0-15 of 61 and is not useful for the L40-43 probes. It was proposed together with a port of the `stdlogits/neuron-lens` pipeline (17 scripts, Qwen3-8B / Gemma only; it would need GLM-4 support, the ~64 GB HF weights and about a week of both GPUs). The user agreed to that port in principle ("ideally we can use our existing dataset too") but no agent was launched. The same day the S-lens (and the true-derivative **K-lens**) was implemented in `jlens-fit` and fitted on the R-lens's corpus; see "S-lens, K-lens and the R-lens backward fix" below.
 
 ## The estimator (`tools/jspace/jlens-fit.cpp`)
 
@@ -22,8 +22,11 @@ The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean o
 - `--xpos`: the reference estimator. The same probe vector at every valid position, so E[M_l] sums the Jacobian over all (source t, target t') pairs, not only t' = t.
 - `--skip-first 16`: excludes the first 16 positions and the last one (attention-sink handling, as in the reference).
 - `--target-layer N`: seed at block N instead of the final block (the paper's default is the penultimate layer; the rollout fits use block 59, so layer 60 gets no gradient and is zero in the served lens).
-- File format `.jlns`: magic "JLNS" (bytes `SNLJ` little-endian), version, n_embd, n_layer, n_probes, n_positions, then n_layer x n_embd x n_embd f32 in ggml column-major order (so J u = u @ reshape(D, D) in NumPy), and from version 2 a config trailer (skip_first, xpos, target_layer, n_tokens, next_chunk) so resumed runs cannot mix estimators. J_l = M_l / n_positions is left to the reader. Each file is 9.2 GB (61 x 6144² x 4 bytes). `jlns_to_gguf.py` converts to a GGUF with tensors `j_lens.blk.{l}.weight`.
+- File format `.jlns`: magic "JLNS" (bytes `SNLJ` little-endian), version, n_embd, n_layer, n_probes, n_positions, then n_layer x n_embd x n_embd f32 in ggml column-major order (so J u = u @ reshape(D, D) in NumPy), and from version 2 a config trailer (skip_first, xpos, target_layer, n_tokens, next_chunk) so resumed runs cannot mix estimators. Since 2026-11-11 the trailer also records the lens kind (0 J, 1 R, 2 S, 3 K) and the shard (i, n). Resumes refuse files of another kind or shard and files without a kind (everything fitted before 2026-11-11). J_l = M_l / n_positions is left to the reader. Each file is 9.2 GB (61 x 6144² x 4 bytes). `jlns_to_gguf.py` converts to a GGUF with tensors `j_lens.blk.{l}.weight`.
 - Cost on one 3090: ~0.4-0.75 s of compute per probe per 128-token window plus 1.5-2.5 s of host accumulation; 8.58 GB of host RAM for the accumulators; the R-lens graph needs a 2.1 GB "dt" buffer (a smoke run at 128 tokens hit OOM in `smoke_rlens.log`).
+  - Since 2026-11-11, `--acc-batch K` stages K probes' VJPs on the GPU and does one out_prod and one download per layer per batch. That brings the R-lens to 0.87 s per probe at K = 6 (was 2.0 s).
+  - `--shard i/n` splits the windows across processes, one per GPU. Probes are seeded per window, so the shards draw the same probes as one unsharded run.
+  - `homeo/jlns_merge.py` adds the shard files up. Merged S shards are bit-identical to an unsharded fit; R shards match to 6e-8.
 
 ## The fits (from the file headers in `/mnt/models/jlens/`)
 
@@ -38,10 +41,53 @@ The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean o
 | `jlens_rollout_w128.jlns` | J-lens, xpos, target block 59 | `rollout_ids.bin` (393,217 tokens of model rollouts), 2,000 windows | 128 | 40,000 / 4,440,000 | 10-02 |
 | `rlens_rollout_w128.jlns` | R-lens, xpos, target block 59 | `mixed_ids.bin` (504,498 tokens), 2,000 windows | 128 | 40,000 / 4,440,000 | 10-06 |
 | **`rlens_rollout_mixed.jlns`** | **R-lens, xpos, target block 59, skip 16** | **`mixed_ids.bin`, continued to 3,930 windows** | **128** | **57,160 / 6,344,760** | **10-07** |
+| `lensfit/slens_rollout_mixed.jlns` (big disk, not `/mnt`) | S-lens, xpos, skip 16, all 61 blocks | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | running since 11-11 18:00 |
+| `lensfit/rlens_rollout_mixed_v2.jlns` | R-lens with the fixed backward, xpos, target 59, skip 16 | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | queued after the S-lens |
 
 The served file is `rlens_rollout_mixed.jlns` (backup in `/data2/homeo/artifacts/jlens/`). Its corpus `mixed_ids.bin` is the concatenation of `rollout_ids.bin` (the 192 FineWeb-seeded rollouts of `data/rollouts.jsonl`, ~2k tokens each, generated 2026-09-30 by `gen_rollouts.py`) and `rollout_ml_ids.bin` (54 rollouts from 18 hand-written multilingual seeds in `data/ml_seeds.txt`, `data/rollouts_ml.jsonl`, 2026-10-05). **Caveat found on 2026-10-13 and again on 10-20:** `gen_rollouts.py` never set `min_p`, so llama-server's default `min_p 0.05` truncated every one of these rollouts (mean surprisal 0.51 nats against mean entropy 0.70; only 0.15% of tokens above 5 nats). The lens was therefore fitted on slightly sharpened model text, not on pure ancestral samples. `gen_rollouts.py` was fixed on 2026-10-20 ([tooling](11-tooling-and-methodology.md)); the lens was not refitted.
 
 The FineWeb corpus is `fineweb.txt`, the first 40 MB of FineWeb shard 000 extracted by `extract_fineweb.py` (documents joined by blank lines, no end-of-text tokens), tokenized to `fineweb_ids.bin` (8,769,210 tokens). The same ids feed most later experiments (VL1 windows, B2 prompts).
+
+## S-lens, K-lens and the R-lens backward fix (2026-11-11)
+
+**Implementation.** `jlens-fit --slens` / `--klens` fit K_l = E[sum over s <= t of dh_l(t)/de(s)] in forward mode.
+- `jlens_build_forward_tangent` / `glm_block_tangent` is a primal + tangent graph. It pushes `--dim-batch` probe directions through all 61 blocks in one pass, tiled along the token axis.
+- The accumulator is M_l += D_l V^T: rows are block-l components, columns embedding components (J = M / n_positions).
+- `--slens` uses the R-lens rules: LN-rule norms, identity + half SwiGLU, true attention. It is therefore the exact transpose of the R-lens backward.
+- `--klens` uses true derivatives, so it is the transpose of the J-lens backward.
+
+Two numerical details:
+- **Weight matmuls on tangents.** These go through cuBLAS on per-column-normalized f16 operands. MMQ's 8-bit activation blocks gave 2-7% linearity noise in deep blocks, and coherent `--xpos` seeds overflowed f16 without the normalization.
+- **Seed scaling.** Probes are scaled by 1/64 (unit probes are ~50x the embedding scale) and the scaling is undone on accumulation.
+
+**Validation (`--tangent-check`).** The check compares u . D(v) with v . VJP(u) against the backward graph, for 12 random pairs over the valid positions.
+- K vs J: 1e-3 at block 20 (4e-4 without TF32).
+- S vs R before the fix: 3e-4 at block 0, but 1.5% at block 20 and 2.5-3.5% at block 59. It rose to 17% at block 20 with TF32 off, even though the forward's own linearity stayed at 1e-3.
+
+**The cause was in the R-lens backward.** The LRP graph replays the forward with frozen leaves (rms_inv, sig, silu, up) and different ops. Its forward values therefore differ from the true (dt) forward by rounding at first.
+- MMQ's activation rounding blows few-ULP differences up to the rounding-step level: 0.5% by block 1 and ~1.3% after. The same happens between any two forwards that round differently, for example two batch shapes.
+- ggml autodiff linearizes attention at the graph's own (drifted) q, k, v and P, while the forward-mode S-lens uses the true primal.
+- The fix (`a6343f168`): the dt graph also exports each block's q, k, v and P. The LRP graph's attention becomes its first-order expansion around them, so the graph is affine in its live tensors, and every coefficient its backward reads is a dt (true-forward) value.
+- After the fix, S vs R is 4-7e-4 at blocks 20 and 59.
+- `00c5dbc80` then cut the R graph's VRAM: one `sig*up` leaf instead of two, no dt logits, and no `output.weight` loaded for fits. That makes an R fit fit next to GPU1's display.
+
+**Independent audit.** A separate audit agreed with the diagnosis and the fix. It checked numerically in float64 that the affine attention's backward is exactly the transpose of the tangent (2e-16, with a deliberately drifted live point). It also flagged:
+- the merge's `next_chunk` (fixed: the coverage boundary, or a not-resumable marker)
+- resuming kind-less files (now refused)
+- a check that included the sink positions (now restricted to the valid range)
+- comments that called the TF32 GEMMs "f32"
+
+**Effect on the existing R-lens.** `rlens_rollout_mixed.jlns` was fitted with the drifted backward: 1.5-3.5% per-probe VJP error in deep blocks, with TF32 on as in the fit.
+- The audit's estimate: the first-order part averages out across windows, leaving a bias ≲1%.
+- That is far below the file's own Monte Carlo noise, about sqrt(6144 / 57,160) ≈ 33% relative Frobenius from rank-1 probes alone.
+- So the refit mainly matters for exact S-vs-R comparisons.
+- The refit (`rlens_rollout_mixed_v2`) uses the same 3,941 windows and 16 probes per window as the S-lens. Swapping it into the server is a separate decision.
+
+**The fits.** `runs/lensfit_chain.sh` runs the S-lens and then the R-lens refit, each sharded over both GPUs, merges each, and restarts the lens server.
+- S: GPU0 one pass of 16 directions (6.3 s per window); GPU1 two passes of 8 (8.4 s), because GPU1 also drives the display.
+- R: GPU0 `--acc-batch 6`, GPU1 4.
+- Estimated ~4.6 h + ~9.1 h.
+- A crashed shard resumes from its checkpoint, with half its batch after two failures.
 
 ## Code and commits
 
@@ -53,6 +99,10 @@ On the fork's `j-lens` branch, all 2026-09-27/28:
 - `4611116c3` tools: jspace R-lens fitting (LRP backward rules)
 - `72f5e0548`, `bdb82cec4` fixups; `74f368d88` audit fixes (estimator config trailer, atomic checkpoints, J-transpose upload)
 - loom `07094c9` (2026-09-28): lens hover, J-lens tooltips over the whole pad, all 61 layers in a scrollable tooltip, one prefetch request per text.
+- On branch `homeostasis`, 2026-11-11:
+  - `a6343f168`: S/K-lens forward-mode fits, the R-lens backward linearized at the true forward, `--shard`, `--acc-batch`, kind and shard in the trailer, checkpoints that survive a full disk, llama-server and jlens-readout refusing S/K files.
+  - `00c5dbc80`: leaner R-lens fit graphs.
+  - base-model-welfare `148856b` and `0977736`: fit scripts, `jlns_merge.py`, the chain.
 
 Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJPs against a reference dump), a "dt rmsinv self-check" at the start of each R-lens fit (max relative error 1.5e-7 in `fit_rlens_rollout.log`), and `jlens-fattn-test` (flash attention). The homeostasis sessions added to the same graph code: `jlens_build_forward_steer` (a learnable vector after one block, 10-14), the per-position steering slot (10-15), the chunked forward with explicit attention and the backward sweep for the exact value lens (`jlens-value.cpp`, `jlens_build_upper_chunk`, `jlens_build_chunk_forward`, 10-17), branch gradients through all 61 blocks in chained groups (10-17), block outputs from the upper chunk (`l_out`, for homeo-score, 10-19) and per-layer linear probes accumulated inside the forward graph (`lin_w`, 10-21).
 
@@ -67,3 +117,4 @@ Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJP
 
 - No validation report of the fits themselves (for example a comparison with the reference implementation or held-out readout agreement) exists in the workspace; the code's self-checks and the commit "audit fixes" are all there is. Treat statements about lens quality as unverified.
 - Which R-lens was compared against which J-lens, and why the R-lens became the default, is not recorded in these sessions.
+- Every R-lens fitted before 2026-11-11 used the drifted attention linearization described above. The size of the resulting bias in the averaged lens has been estimated, not measured. Measuring it would take ~200 windows fitted with the old and the new backward under the same probes.

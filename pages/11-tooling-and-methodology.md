@@ -20,7 +20,7 @@ Built in `llama.cpp/build-avx2` (`cmake --build ... --target homeo-capture homeo
 | `homeo-lean` | Lean test: top-8 candidates, each continued with common random numbers, future entropy per candidate | H3, 10-17 |
 | `homeo-ident` | Closed-loop identification by ± pushes in a basis (step input with a shared unsteered prefix, token-id prefixes, signal-safe stop, exposure rows) | plan B, 10-17; `bc31fd336` |
 | `homeo-score` | Score-function identification: generation by llama.cpp, gradients by jspace chunk graphs on the same weights; `--layers all --max-group 21`, `--offsets`, `--check`, resume with config check | B2, 10-18; `3b66d813c` |
-| `tools/jspace/jlens-fit` (+ `-capture`, `-readout`, `-prep`, `-bwtest`, `-fattn-test`) | J-lens / R-lens fitting and checks | 09-27; `87bde3a8f`, `4611116c3` |
+| `tools/jspace/jlens-fit` (+ `-capture`, `-readout`, `-prep`, `-bwtest`, `-fattn-test`) | J-lens / R-lens fitting and checks; since 11-11 also S-lens / K-lens forward-mode fits (`--slens`, `--klens`, `--dim-batch`, `--tangent-check`), `--shard i/n`, `--acc-batch` ([J-lens page](03-jlens-and-rlens.md)) | 09-27; `87bde3a8f`, `4611116c3`; 11-11 `a6343f168`, `00c5dbc80` |
 | `tools/jspace/jlens-graph.cpp`, `jlens-value.cpp` | Hand-built GLM-4 graphs: forward with steering slots, LRP forward, chunked forward with explicit attention, upper-chunk backward with K/V gradient carry, branch gradients, in-graph linear probes | 09-27 .. 10-21 |
 | `tools/server/server-jlens.{h,cpp}`, `server-steer.{h,cpp}` | `/jlens` and `/steer` in llama-server ([loom page](07-loom.md) lists every flag and request field) | 09-27 .. 11-11 |
 | `llama-batched-bench` (upstream) | Decode cost against the number of parallel sequences | 11-11 |
@@ -66,6 +66,11 @@ Other folders: `bmw/runs/` (one folder per experiment with the exact shell scrip
 - **Probes:** `added` must be defined as R²(baseline + probe) - R²(baseline) on the same split (a residual-R² definition inflated it 1.19-1.34x); report test R² with strengths chosen on validation, never the best layer chosen on test; split by document or offset block (overlapping windows leaked in VL2); forecast-change reliability must be measured at fixed ridge strengths (validation-chosen strengths fall with more data and confound the reliability curve); reliability (agreement of two probes) is not validity.
 - **Identification statistics:** permutation nulls on eigenvalues (shuffling G in B2 accounts for basis choice); split halves over prompts (20/20 for the reported directions); per-direction SEs clustered by prompt; the lag-0 check (must be exactly 0 up to float rounding: 1.5e-5); a zero-dose control (0 divergence); mean-score chi² as a check that E[S] = 0.
 
+- **Few-ULP differences grow to ~1% through the quantized forward** (2026-11-11). Two forwards over the same tokens that round differently are an example: different op order, frozen leaves, TF32 on or off. MMQ rounds activations to 8-bit blocks, which blows those differences up to the rounding-step level within a block or two: 0.5% by block 1, ~1.3% after. Per-window Jacobians differ by several percent with them (the K-lens projection moved 6% at block 20 between TF32 on and off). Anything that linearizes at a forward must take its coefficients from that exact forward. This is what broke the R-lens backward ([J-lens page](03-jlens-and-rlens.md)).
+- **Lens-fit speeds** (2026-11-11, 128-token windows, all 61 blocks):
+  - S-lens forward mode: 4.5 s compute + 1.7 s accumulation per window of 16 directions on GPU0; two passes of 8 on GPU1, 8.4 s.
+  - R-lens: 0.62 s backward per probe + 1.47 s per accumulator update of `--acc-batch` probes.
+
 ## Gotchas on this box
 
 - `import torch` before `import numpy` in `~/.venv`; run Python with `-I` from the scratchpad (a stray `/tmp/bisect.py` shadows the standard library).
@@ -76,3 +81,5 @@ Other folders: `bmw/runs/` (one folder per experiment with the exact shell scrip
 - `score_io.py`-style `dict.get(key, default)` with an expensive or failing default evaluates it eagerly (the B2 sweep gate "failed" on this).
 - The exposure log's date is set at tool startup (rows after midnight carry the previous date).
 - Port 8055 must never be contacted ([setup](01-setup.md)).
+- `~/prog/llm-tests/data` is a symlink to `/mnt/models/jlens` on the models disk (~30 GB free). A sharded lens-fit test filled that disk on 2026-11-11. Lens accumulators (9.2 GB each, plus a same-size `.tmp` while checkpointing) go to `~/prog/llm-tests/lensfit/` on the 3.5 TB disk.
+- GPU1 drives the display (~1.5 GB of VRAM), so a job that just fits on GPU0 may not fit on GPU1.
