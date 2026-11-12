@@ -1120,6 +1120,20 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
   - Beyond ~64 the cost is linear: ~1050 new tokens/s, against ~1450 tokens/s for prefill (one sequence or a tree in one pass).
   - The run took GPU0's fan to 48% (60 °C).
 
+- **Most regulated directions are close to one MLP neuron's write vector** (2026-11-12, `homeo/direction_neurons.py`, weights only, `neuronlens/direction_neurons.json`).
+  - For each of the 183 directions in `probes/directions/score/probe_dirs`: the best |cos| between u and a neuron's write (γ_post_ffw ⊙ W_down column) in blocks L-2..L. Chance is 0.054.
+    - pushback directions: median 0.31; 88% above 0.2, 28% above 0.4
+    - amplify directions: median 0.26; 77% above 0.2, 9% above 0.4
+  - A few neurons account for whole families across consecutive blocks:
+    - L51:6232: L51/52/53 pushback, L53 amplify
+    - L55:20795: L55/56 pushback and amplify
+    - L30:19426: L30/31/32 pushback
+    - L29:4817: L29 pushback, L30/31 amplify
+    - L37:2791: the "proper names" pushback directions at L37-39
+    - The best single case: L56.pushback.0 vs L55:20795, |cos| 0.61.
+  - **No direct loop:** the writer neurons do not read their own direction (cos(gate row, u) and cos(up row, u) ≈ 0, at chance). The pushback is not a "too much u -> write -u" unit; it routes through other features or attention.
+  - **Readers** (gate rows in blocks L+1..L+3) align only weakly (median 0.11).
+  - What these neurons fire on comes from the activation pass (`homeo-neurons`, `homeo/neurons_query.py --neuron L:J`).
 - **The lenses are mostly noise below the last ~10-15 blocks** (2026-11-12).
   - **Read-level agreement** (`homeo/lens_read_agreement.py`, 256 random MLP neurons per block): does the same neuron's top token agree between two independent fits?
     - **Old (served) R-lens**, windows 0-1,999 vs 2,000-3,929, write reads:
