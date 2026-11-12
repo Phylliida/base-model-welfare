@@ -1120,6 +1120,12 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
   - Beyond ~64 the cost is linear: ~1050 new tokens/s, against ~1450 tokens/s for prefill (one sequence or a tree in one pass).
   - The run took GPU0's fan to 48% (60 °C).
 
+- **Lens linearization needs the exact forward** (2026-11-11).
+  - MMQ's 8-bit activation rounding blows few-ULP differences between two forwards up to ~1% within a block or two (0.5% by block 1, ~1.3% after).
+  - The R-lens backward had linearized attention at its own frozen-leaf forward, not the true one, which gave 1.5-3.5% per-probe error in deep blocks. It is now expanded around the dt forward's q, k, v, P (llama.cpp `a6343f168`).
+  - The S-lens (forward mode) and the fixed R-lens agree to 4-7e-4.
+  - Details, validation and the overnight refit: base-model-wiki page 03.
+
 ## Tooling
 
 - `llama.cpp/tools/homeo/homeo-capture`: libllama, KV branching with `seq_cp`, `cb_eval` capture of `l_out-N`. Writes `labels.bin`, `samples.bin`, `acts_L*.f16`, `meta.json`.
