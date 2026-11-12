@@ -90,21 +90,30 @@ def run_s(layers, n=256):
         del up
 
 
-def run_r(layers, n=256):
-    pa, pm = '/mnt/models/jlens/rlens_rollout_w128.jlns', '/mnt/models/jlens/rlens_rollout_mixed.jlns'
-    na, nm = hdr(pa)[5], hdr(pm)[5]
-    a, m = mm(pa), mm(pm)
+def run_r(layers, n=256, halves=None):
+    if halves:  # two independent fits (e.g. the shards of one fit), each normalized by its own position count
+        pa, pb = halves
+        na, nb_ = hdr(pa)[5], hdr(pb)[5]
+        a, b = mm(pa), mm(pb)
+        getB = lambda L: torch.from_numpy(b[L].T.copy()) / nb_
+        title = f'{pa.split("/")[-1]} vs {pb.split("/")[-1]}'
+    else:
+        pa, pm = '/mnt/models/jlens/rlens_rollout_w128.jlns', '/mnt/models/jlens/rlens_rollout_mixed.jlns'
+        na, nm = hdr(pa)[5], hdr(pm)[5]
+        a, m = mm(pa), mm(pm)
+        getB = lambda L: (torch.from_numpy(m[L].T.copy()) - torch.from_numpy(a[L].T.copy())) / (nm - na)
+        title = 'old R-lens, windows 0-1999 vs 2000-3929'
     wu = W('output.weight')[kept].half()               # [kept, d]
     gf = W('output_norm.weight')
-    print('== R write (output side), old R-lens, windows 0-1999 vs 2000-3929; top-1 agreement / top-10 overlap')
+    print(f'== R write (output side), {title}; top-1 agreement / top-10 overlap')
     for L in layers:
         down = W(f'blk.{L}.ffn_down.weight')           # [d, f]
         gp = W(f'blk.{L}.post_ffw_norm.weight')
         f = down.shape[1]
         sel = torch.randperm(f, generator=gen)[:n]
         w = (down[:, sel] * gp[:, None]).T             # [n, d] write vectors
-        JA = torch.from_numpy(a[L].T.copy()) / na
-        JB = (torch.from_numpy(m[L].T.copy()) - torch.from_numpy(a[L].T.copy())) / (nm - na)  # J[i, j]: target i <- block L j
+        JA = torch.from_numpy(a[L].T.copy()) / na  # J[i, j]: target i <- block L j
+        JB = getB(L)
         def reads(J):
             y = w if J is None else w @ J.T           # rows (J w)^T
             y = y / y.pow(2).mean(dim=1, keepdim=True).add(1e-6).sqrt() * gf
@@ -115,7 +124,8 @@ def run_r(layers, n=256):
         del down
 
 
-# usage: lens_read_agreement.py [s] [r]   (s: tonight's S-lens halves, r: the old R-lens's two fits; paths above)
+# usage: lens_read_agreement.py [s] [r] [--r-halves A.jlns B.jlns]
+#   s: the 2026-11-11 S-lens halves, r: the old R-lens's two fits (paths above), --r-halves: any two R-lens fits
 # First results (2026-11-12): S read halves top-1 0.62 at block 1, 0.09 at 2, ~0 from 4; R write halves 0.01-0.05 at
 # blocks 5-20, 0.16 at 40, 0.45-0.48 at 50-55 (neuron-lens's Qwen lenses: 0.89-0.99)
 if __name__ == '__main__':
@@ -123,3 +133,6 @@ if __name__ == '__main__':
         run_s((1, 2, 4, 8, 12, 16, 24, 40))
     if 'r' in sys.argv[1:]:
         run_r((5, 10, 20, 30, 40, 43, 50, 55))
+    if '--r-halves' in sys.argv:
+        i = sys.argv.index('--r-halves')
+        run_r((5, 10, 20, 30, 40, 43, 50, 55), halves=(sys.argv[i + 1], sys.argv[i + 2]))

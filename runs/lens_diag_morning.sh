@@ -71,4 +71,13 @@ if [ -f "$K0" ] && [ -f "$K1" ]; then
 else
   log "   R shards not kept?"
 fi
+log "8. analyses (CPU): window norms, R refit read agreement, the regulation neurons' top firings"
+python3 base-model-welfare/homeo/window_norms_analysis.py "$D/window_norms_S" --top 25 > "$D/analysis_window_norms_S.txt" 2>&1
+python3 base-model-welfare/homeo/window_norms_analysis.py "$D/window_norms_R" --top 25 > "$D/analysis_window_norms_R.txt" 2>&1
+[ -f "$K0" ] && nice python3 base-model-welfare/homeo/lens_read_agreement.py --r-halves "$K0" "$K1" > "$D/analysis_read_agreement_R_v2.txt" 2>&1
+A="$ROOT/neuronlens/acts"
+for n in 51:6232 55:20795 30:19426 29:4817 37:2791 35:9267 54:14643 45:16367 60:6956 60:3040; do
+  nice python3 base-model-welfare/homeo/neurons_query.py "$A/neurons.s0.bin" "$A/neurons.s1.bin" --neuron $n --k 10
+done > "$D/analysis_regulation_neurons.txt" 2>&1
+nice python3 base-model-welfare/homeo/neurons_query.py "$A/neurons.s0.bin" "$A/neurons.s1.bin" --random 40 12 --k 4 > "$D/analysis_random_neurons_L40.txt" 2>&1
 log "all done"
