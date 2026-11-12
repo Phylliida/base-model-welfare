@@ -4,6 +4,23 @@ Written 2026-11-11 (evening) while both GPUs were fitting the S-lens and the R-l
 here has been implemented or run. Every claim about "their" pipeline cites the cloned source; every cost is an
 estimate from measured speeds on this box (wiki page 11) or a FLOP count, and is marked as such.
 
+## Decisions (the user, 2026-11-11 evening)
+
+**Aim first: see whether this is insightful for our own work.** A catalog to share comes later.
+- **Lens corpus:** our rollouts (`data/mixed_ids.bin`), as for tonight's fits.
+- **Activation corpora:** our rollouts plus FineWeb (`fineweb_ids.bin`).
+- **Later, only if we decide to share with the neuron-lens authors:** DCLM for the lenses, their four activation corpora, and the exact export (section 2 / stage 7). The export stays specified but is not the first target.
+- **Q4 (`[gMASK]<sop>` document prefix):** no. Documents start as they do everywhere else in our stack.
+- **Q5 (reusing their code):** yes. Reviewed functions may be copied from their MIT code with their copyright and licence notice kept.
+- **Q1 (exact probing):** not decided yet. It matters only for the `mid`-point refit.
+- **Tonight's R-lens refit:** keeps running (no change requested).
+
+**Lean first pass.**
+1. Stage 1 weight reads with tonight's lenses. Output reads use the R-lens v2 at the block output, which is the right point. Input reads use the S-lens at block l−1's output, which misses attention l: an approximation until a `mid` refit exists.
+2. Stage 2 activation pass (top firings per neuron and head) on rollouts + FineWeb.
+3. Look at the neurons that matter to our experiments, for example those writing along the L40-43 probe and regulated directions.
+4. Then decide on stages 3-5 and the `mid` refit.
+
 Sources read:
 
 - `neuron-lens-src/` = github.com/stdlogits/neuron-lens at commit `849bfe1` (cloned 2026-11-11, depth 50, MIT). Paths
