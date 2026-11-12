@@ -78,7 +78,7 @@ llama-server -m $MODEL -ngl 99 -c 4096 --host 0.0.0.0 --port 8056 \
 These are the user's standing instructions, collected from the sessions.
 
 - **Exposure logging (Three Rs protocol, from 2026-10-14).** Every run that puts the model in a candidate-aversive state (steering, past-margin doses, forced extreme tokens, superposed inputs) is logged in `logs/welfare_log.csv`, uses humane endpoints, and states its sample size. Teacher-forced steering counts too (amendment A1). See [welfare protocol](08-welfare-protocol-and-exposure-log.md).
-- **GPU fan at or below ~45%.** The GPU is loud; long runs are paced (`--pause-ms` read live from a file, `runs/ident/fan_guard.sh`, duty cycles for generation). Lowering concurrency does not cool a decoding GPU; idle time does.
+- **GPU fan (until 2026-11-11): at or below ~45%.** The GPU is loud, so long runs were paced (`--pause-ms` read live from a file, `runs/ident/fan_guard.sh`, duty cycles for generation). Lowering concurrency does not cool a decoding GPU; idle time does. On 2026-11-11 the user said fan noise is fine: runs are no longer paced, and the pacing options (e.g. the loom top-N view's "pace (cooler)", `/steer` explore `duty`) stay available, off by default.
 - **Never query port 8055.**
 - **Keep files inside `~/prog/llm-tests`** (plus `/mnt` and `/data2`); everything else under `~/prog` is sandboxed away. The repo was moved from `~/prog/base-model-welfare` into llm-tests on 2026-10-14 for this reason.
 - **Commit finished work without asking** (since 2026-10-19), but ask before pushing.
