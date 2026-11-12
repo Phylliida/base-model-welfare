@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Morning after the 2026-11-11 overnight lens fits: validation of the night's code, then the per-window Jacobian-norm
 # diagnostic (are the S/R lenses' huge noise levels caused by a few outlier windows?). Waits for runs/lensfit_chain.sh
-# to finish, stops the lens server its exit trap started, runs everything on both GPUs (~1 h), restarts the server.
+# to finish, stops the lens server its exit trap started, runs everything on both GPUs (~1 h), then the neuron
+# activation pass (homeo-neurons, ~30-40 min, state in neuronlens/acts/), and restarts the server.
 # Results: runs/lens_diag/ (logs, window_norms_{S,R}.s{0,1}.tsv, R split-half json).
 # usage: nohup bash base-model-welfare/runs/lens_diag_morning.sh >> base-model-welfare/runs/lens_diag/run.log 2>&1 &
 set -uo pipefail
@@ -49,11 +50,21 @@ done
 wait
 log "   R done: $(cat "$D"/window_norms_R.s*.tsv | wc -l) windows"
 
-log "5. restarting the lens server"
+log "5. neuron activation pass (homeo-neurons): rollouts (1,970 windows) + FineWeb (6,000 windows) of 256 tokens, both GPUs"
+mkdir -p "$ROOT/neuronlens/acts"
+echo "$(date +%F),neuron-acts,\"GLM-4-32B-Base-32K.i1-Q4_K_S.gguf\",\"none (informational): unperturbed teacher-forced forward passes, MLP activations recorded (homeo-neurons)\",0.000,0,7970,\"n/a\",0.000,\"activation pass for the neuron catalog: data/mixed_ids.bin + 6,000 windows of data/fineweb_ids.bin, 256 tokens each\"" >> "$ROOT/base-model-welfare/logs/welfare_log.csv"
+for s in 0 1; do
+  CUDA_VISIBLE_DEVICES=$s "$ROOT/llama.cpp/build-avx2/bin/homeo-neurons" -m "$M" --tokens data/mixed_ids.bin --tokens data/fineweb_ids.bin \
+    --window 256 --max-docs 6000 --shard $s/2 -t 16 --out "$ROOT/neuronlens/acts/neurons.s$s.bin" > "$D/neurons.s$s.log" 2>&1 &
+done
+wait
+log "   $(tail -1 "$D/neurons.s0.log")  |  $(tail -1 "$D/neurons.s1.log")"
+
+log "6. restarting the lens server"
 if ! pgrep -x llama-server > /dev/null; then
   (cd "$SV" && nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
 fi
-log "6. split-half of the R refit (kept shards)"
+log "7. split-half of the R refit (kept shards)"
 K0=$ROOT/lensfit/keep.rlens_rollout_mixed_v2.s0of2.jlns; K1=$ROOT/lensfit/keep.rlens_rollout_mixed_v2.s1of2.jlns
 if [ -f "$K0" ] && [ -f "$K1" ]; then
   nice python3 base-model-welfare/homeo/jlns_splithalf.py "$K0" "$K1" --json "$ROOT/lensfit/rlens_rollout_mixed_v2.splithalf.json"
