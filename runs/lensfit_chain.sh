@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Overnight chain (2026-11-11): the S-lens fit (runs/slens/fit.sh, ~3.8 h), then the R-lens refit with the fixed
-# backward (runs/rlens/fit.sh, ~7.9 h), each sharded over both GPUs. Each is merged into lensfit/<name>.jlns and its
+# Overnight chain (2026-11-11): the S-lens fit (runs/slens/fit.sh, ~4.7 h), then the R-lens refit with the fixed
+# backward (runs/rlens/fit.sh, ~9.1 h), each sharded over both GPUs. Each is merged into lensfit/<name>.jlns and its
 # shard files are deleted once the merged file covers every window. Whatever happens, the lens server is restarted
 # at the end (with the old R-lens, serve/config.sh JLENS; swapping in the refit is a separate decision).
 # Stop the lens server first (it holds GPU1). Rerunning skips the stages whose merged file exists and resumes the rest.

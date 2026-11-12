@@ -5,8 +5,8 @@
 # --skip-first 16 --target-layer 59, 128-token windows of data/mixed_ids.bin) but one uniform pass: all 3,941 windows
 # (stride 128) x 16 probes = 63k probes, the same windows and probe budget as the S-lens fit (runs/slens/fit.sh), so
 # the two are directly comparable. The old file had 57k probes over 3,930 windows in uneven stages.
-# ~0.62 s backward per probe + one accumulator update per 6 probes (--acc-batch 6, 1.07 GB of staging; peak 23.8 of
-# 24 GB VRAM, 8 does not fit): ~14.5 s per window, ~7.9 h on two 3090s.
+# ~0.62 s backward per probe (0.67 on GPU1, 350 W cap) + a ~1.47 s accumulator update per --acc-batch probes:
+# GPU0 6 (peak 23.0 GB), GPU1 4 (23.4 GB with the display's 1.5 GB): ~14.4 / 16.6 s per window, ~9.1 h for both shards.
 #
 # Two shards, one per GPU (--shard i/2: window c goes to shard c % 2). The lens server on GPU1 has to be stopped
 # first. Shard accumulators (9.2 GB each, plus a .tmp while checkpointing: ~37 GB at peak) go to lensfit/ on the big
@@ -26,12 +26,17 @@ DIR=${DIR:-$ROOT/lensfit}
 HERE=$ROOT/base-model-welfare/runs/rlens
 mkdir -p "$DIR"
 cd "$ROOT"
+# per GPU, probes staged per accumulator update (results equal to ~1e-6):
+# GPU1 also drives the display (~1.5 GB), so its shard gets a smaller batch.
+# After two failed attempts a shard retries with half its batch.
+BATCH=(${BATCH:-6 4})
 run() { # shard gpu out log; a crash (e.g. a CUDA OOM) resumes from the last checkpoint, up to 5 attempts
-  local SH=() IN=() attempt
+  local SH=() IN=() attempt B=${BATCH[$2]:-${BATCH[0]}}
   [ "$SHARDS" -gt 1 ] && SH=(--shard "$1/$SHARDS")
   for attempt in 1 2 3 4 5; do
     IN=()
     [ -f "$3" ] && IN=(--in "$3")
+    [ "$attempt" -eq 3 ] && B=$(( B > 1 ? B / 2 : 1 ))
     fit "$@" && return 0
     echo "=== $(date '+%F %T') attempt $attempt failed (exit $?); resuming from the checkpoint in 60 s" >> "$4"
     sleep 60
@@ -40,7 +45,7 @@ run() { # shard gpu out log; a crash (e.g. a CUDA OOM) resumes from the last che
 }
 fit() {
   env CUDA_VISIBLE_DEVICES="$2" llama.cpp/build-avx2/bin/jlens-fit -m "$MODEL" --tokens-file data/mixed_ids.bin \
-    --chunk-len 128 --lrp --target-layer 59 --xpos --skip-first 16 --n-probes 16 --acc-batch 6 --seed 42 \
+    --chunk-len 128 --lrp --target-layer 59 --xpos --skip-first 16 --n-probes 16 --acc-batch "$B" --seed 42 \
     --save-every 50 \
     "${SH[@]}" --out "$3" "${IN[@]}" >> "$4" 2>&1
 }
