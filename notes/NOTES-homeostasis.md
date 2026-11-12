@@ -1120,6 +1120,25 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
   - Beyond ~64 the cost is linear: ~1050 new tokens/s, against ~1450 tokens/s for prefill (one sequence or a tree in one pass).
   - The run took GPU0's fan to 48% (60 °C).
 
+- **The lenses are mostly noise below the last ~10-15 blocks** (2026-11-12).
+  - **Read-level agreement** (`homeo/lens_read_agreement.py`, 256 random MLP neurons per block): does the same neuron's top token agree between two independent fits?
+    - **Old (served) R-lens**, windows 0-1,999 vs 2,000-3,929, write reads:
+      - blocks 5-20: top-1 0.01-0.05
+      - block 30: 0.10; block 40: 0.16; block 43: 0.29
+      - blocks 50-55: 0.45-0.48
+      - neuron-lens's Qwen lenses: 0.89-0.99
+    - **2026-11-11 S-lens**, even vs odd windows, input reads: 0.62 at block 1, 0.09 at block 2, ~0 from block 4.
+    - **J-lens** (true derivatives), rollout fit vs FineWeb fit: just as low (~0 at blocks 5-20, 0.12-0.14 at 30-40, 0.47-0.60 at 50-55). So the LRP rules are not the cause.
+  - **Signal vs noise** (the inner product of the halves estimates the true norm):
+    - The R-lens off-diagonal signal-to-noise is ~1 at block 20 and 1.5-2.8 from block 40.
+    - The S-lens is clean only at block 0; deeper, noise is 1.5-11× the signal.
+    - The S-lens's odd half is 2-3× noisier than its even half at equal probes.
+  - **Cause:** each window's position-summed Jacobian is ~3× the corpus mean, i.e. large window-specific parts that cancel in the mean (r ≈ 2.5-2.9 from the split-half; neuron-lens measured 0.65 on Qwen / DCLM).
+  - **Not the cause:**
+    - per-position residual norms (rollout-probe captures: the top 1% of positions hold 1-5% of the sum of rms²);
+    - the largest output rows (excluding the top 20 leaves the split-half unchanged).
+  - **Still open:** whether a few windows dominate (repetitive rollouts: loops, URL soups). `runs/lens_diag/` and `homeo/window_norms_analysis.py` test this.
+  - **Also noted:** the old fused gate/up activation views made the LRP backward depend on forward values through ggml's `0 * src` view backward. On window 455 (URL soup) that graph's forward overflowed and gave NaN. The current graph has no activation views, and its backward is checked to read no forward value (llama.cpp `3b38d0b5e`).
 - **Lens linearization needs the exact forward** (2026-11-11).
   - MMQ's 8-bit activation rounding blows few-ULP differences between two forwards up to ~1% within a block or two (0.5% by block 1, ~1.3% after).
   - The R-lens backward had linearized attention at its own frozen-leaf forward, not the true one, which gave 1.5-3.5% per-probe error in deep blocks. It is now expanded around the dt forward's q, k, v, P (llama.cpp `a6343f168`).
