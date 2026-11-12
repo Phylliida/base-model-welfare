@@ -2,7 +2,7 @@
 """Add up .jlns lens accumulators fitted in parts (jlens-fit --shard i/n, one process per GPU) into one file.
 
 The files must be fits of the same estimator: same n_embd / n_layer and the same config trailer (skip_first, xpos,
-target_layer, n_tokens, lens kind). Sharded parts must be exactly the shards 0..n-1 of one n (each once). Matrices and
+target_layer, n_tokens, lens kind, site: block outputs or MLP inputs). Sharded parts must be exactly the shards 0..n-1 of one n (each once). Matrices and
 the probe / position counts are summed block by block (in float64, written as float32), so the result reads like a
 single fit; the trailer gets shard 0 of 1 and, as next_chunk, the window N the shards' coverage ends at: every window
 below N done by its shard and none at or above it (a finished fit: all of them). When the shards stopped at uneven
@@ -37,8 +37,9 @@ def read_meta(path):
     next_chunk, = struct.unpack('<Q', t[20:28])
     kind = struct.unpack('<i', t[28:32])[0] if len(t) >= 32 else -1
     shard, n_shards = struct.unpack('<2i', t[32:40]) if len(t) >= 40 else (0, 1)
+    site = struct.unpack('<i', t[40:44])[0] if len(t) >= 44 else 0
     return dict(ne=ne, nl=nl, n_probes=n_probes, n_pos=n_pos, skip=skip, xpos=xpos, target=target, n_tokens=n_tokens,
-                next_chunk=next_chunk, kind=kind, shard=shard, n_shards=n_shards)
+                next_chunk=next_chunk, kind=kind, shard=shard, n_shards=n_shards, site=site)
 
 
 def main():
@@ -46,7 +47,7 @@ def main():
         sys.exit(__doc__)
     out, ins = sys.argv[1], sys.argv[2:]
     metas = [read_meta(p) for p in ins]
-    keys = ('ne', 'nl', 'skip', 'xpos', 'target', 'n_tokens', 'kind')
+    keys = ('ne', 'nl', 'skip', 'xpos', 'target', 'n_tokens', 'kind', 'site')
     for p, m in zip(ins[1:], metas[1:]):
         diff = [k for k in keys if m[k] != metas[0][k]]
         if diff:
@@ -71,7 +72,7 @@ def main():
     ne, nl = m0['ne'], m0['nl']
     n_probes = sum(m['n_probes'] for m in metas)
     n_pos = sum(m['n_pos'] for m in metas)
-    print(f'{KINDS.get(m0["kind"], m0["kind"])}, {nl} blocks x {ne}^2, xpos {m0["xpos"]}, skip {m0["skip"]}, window {m0["n_tokens"]}: '
+    print(f'{KINDS.get(m0["kind"], m0["kind"])}{" (MLP inputs)" if m0["site"] else ""}, {nl} blocks x {ne}^2, xpos {m0["xpos"]}, skip {m0["skip"]}, window {m0["n_tokens"]}: '
           f'{len(ins)} parts, {n_probes} probes, {n_pos} positions -> {out}')
     D = ne * ne
     files = [open(p, 'rb') for p in ins]
@@ -91,8 +92,8 @@ def main():
                     sys.exit(f'non-finite values in block {layer} of {f.name}')
                 acc += a
             g.write(acc.astype(np.float32).tobytes())
-        g.write(struct.pack('<I4iQ3i', TMAGIC, m0['skip'], m0['xpos'], m0['target'], m0['n_tokens'],
-                            cover, m0['kind'], 0, 1))
+        g.write(struct.pack('<I4iQ4i', TMAGIC, m0['skip'], m0['xpos'], m0['target'], m0['n_tokens'],
+                            cover, m0['kind'], 0, 1, m0['site']))
     for f in files:
         f.close()
     os.replace(tmp, out)

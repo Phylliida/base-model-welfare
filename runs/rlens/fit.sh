@@ -43,8 +43,11 @@ run() { # shard gpu out log; a crash (e.g. a CUDA OOM) resumes from the last che
   done
   return 1
 }
+# the binary: pinned to a build of llama.cpp 00c5dbc80 (the tested R path) for the 2026-11-11 overnight run, while
+# --mid / --basis were being developed in the main build
+BIN=${JLENS_FIT:-llama.cpp/build-avx2/bin/jlens-fit-00c5dbc}
 fit() {
-  env CUDA_VISIBLE_DEVICES="$2" llama.cpp/build-avx2/bin/jlens-fit -m "$MODEL" --tokens-file data/mixed_ids.bin \
+  env CUDA_VISIBLE_DEVICES="$2" "$BIN" -m "$MODEL" --tokens-file data/mixed_ids.bin \
     --chunk-len 128 --lrp --target-layer 59 --xpos --skip-first 16 --n-probes 16 --acc-batch "$B" --seed 42 \
     --save-every 50 \
     "${SH[@]}" --out "$3" "${IN[@]}" >> "$4" 2>&1
