@@ -97,6 +97,8 @@ The user: persona "may not be quite the right lens"; they want N "rollouts" that
 
 Stop / cancel: `/steer {"explore_stop": true}` ends after the current step and returns the partial tree (a stop at 3 s of a 255 x 60 run gave depth 10, 2,550 nodes, mass 0.0055); closing the stream cancels outright (the server was free 0.6 s later).
 
+Depth (llama.cpp `5d9b05c61`, loom `288d032`): the first version required N x depth <= 16,384 cells, as if the beams shared no history, which capped depth at ~64-80 tokens. The walkers share prefixes in the unified KV cache and pruned branches free their cells, so the server now counts the cells the live tree actually uses each step and stops before a step could overflow ("stop_reason": "memory", keeping what it found). Measured at N = 200: 1,862 cells at depth 24 against 4,800 worst case, about +80 cells per token, and the tree shrinks as beams coalesce (3,006 cells at depth 72, 1,816 at 96). A 120-deep run took 29 s and used at most ~3k of 16,384 cells; past depth ~50 the held mass flattens near 8e-6 because many top beams end the document (finished beams keep their mass; the top one is the DeepSeek identity sentence followed by end-of-text, 2.0e-6). A 15,710-token prompt filled the cache at depth 5 (16,169 cells) and the run stopped there with its tree. Optional pacing (`duty`, after the first 5 s) exists; at duty 0.5 the GPU1 fan still peaked at 68%, and since the user does not mind fan noise it is off by default.
+
 ## Open (as of 2026-11-11)
 
 - The slow-modes pilot (VAMP / GPCCA) and its gradient variant.
