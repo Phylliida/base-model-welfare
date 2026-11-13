@@ -139,7 +139,7 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
   - Read agreement (table above) roughly doubles at blocks 50-55 (0.31-0.35 → 0.64-0.73 top-1), but gains little at blocks 5-43, whose off-diagonal structure is window-limited. Even after the gain, the reads at blocks 50-55 match the logit lens about half the time (0.50-0.53).
   - Code: `homeo/jlns_splithalf.py --cv`, `homeo/lens_read_agreement.py --cv`, and `homeo/jlns_cv.py IN OUT`, which writes a corrected file (target block = I exactly, trailer not resumable).
   - **Served since 2026-11-12 ~17:30:** `lensfit/rlens_rollout_mixed_v2cv.jlns` (`serve/config.sh`). The old lens stays at `/mnt/models/jlens/rlens_rollout_mixed.jlns`; `JLENS=<that path>` serves it again.
-- **Noise budget and what neuron-lens quality would take** (scratch `budget.py`). Per half, noise² = (s_w² + v_p/P) / W:
+- **Noise budget and what neuron-lens quality would take** (`homeo/lens_noise_budget.py`). Per half, noise² = (s_w² + v_p/P) / W:
   - s_w² = E‖J_w‖² − ‖J‖² is the window spread (from the R per-window norms);
   - v_p = (d+1)(E‖J_w‖² − dβ²) is one probe's variance after the control variate;
   - P is the number of probes per window and W the number of windows.
