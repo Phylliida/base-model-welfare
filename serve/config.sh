@@ -3,7 +3,10 @@ SV=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export REPO=${REPO:-$(cd "$SV/.." && pwd)}
 export MODEL=${MODEL:-/home/bepis/prog/SimpleBot/models/GLM-4-32B-Base-32K.i1-Q4_K_S.gguf}   # GLM-4-32B-Base-32K Q4_K_S
 export LLAMA_BIN=${LLAMA_BIN:-$REPO/../llama.cpp/build-avx2/bin}  # llama-server from the fork (submodule llama.cpp, branch homeostasis)
-export JLENS=${JLENS:-/mnt/models/jlens/rlens_rollout_mixed.jlns} # J-lens matrices (9.2 GB; backup in /data2/homeo/artifacts/jlens)
+# R-lens matrices (9.2 GB). Since 2026-11-12 the v2 refit (fixed backward, 63k independent probes) with the identity
+# control variate (homeo/jlns_cv.py). The old lens stays at /mnt/models/jlens/rlens_rollout_mixed.jlns (backup in
+# /data2/homeo/artifacts/jlens); JLENS=that path serves it again.
+export JLENS=${JLENS:-/home/bepis/prog/llm-tests/lensfit/rlens_rollout_mixed_v2cv.jlns}
 export LENS_HOST=${LENS_HOST:-0.0.0.0}
 export LENS_PORT=${LENS_PORT:-8056}
 export LENS_CTX=${LENS_CTX:-4096}
