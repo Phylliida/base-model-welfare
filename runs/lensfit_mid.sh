@@ -4,7 +4,9 @@
 # basis directions), R targeting the last block (60). Corpus: our rollouts (data/mixed_ids.bin), the windows spread
 # evenly over the whole file (English and multilingual parts):
 #   S: 32 windows, stride 15,744 tokens; ~29 min per window per GPU (384 passes of 16 directions), ~7.7 h on both
-#   R: 24 windows, stride 20,992 tokens; ~53-57 min per window per GPU (6,144 backward-only passes), ~11 h on both
+#   R: R_WINDOWS windows (default 24) spread evenly; the batched adjoint (--r-batch, llama.cpp 31e867d58) takes ~12.5 min
+#      per window per GPU (6,144 directions at ~120 ms), so ~230 windows per day on both GPUs (24: ~2.6 h). Split-half
+#      0.06 (neuron-lens's) needs ~540 windows at block 40, ~110 at block 50 (wiki 03, noise budget)
 # One shard per GPU (even / odd windows). Each shard checkpoints after every window and resumes after a crash. When
 # a lens is done, its per-block split-half (homeo/jlns_splithalf.py) goes to lensfit/<name>[.mid].splithalf.json and
 # the shards are merged into lensfit/<name>[.mid].jlns and deleted.
@@ -24,12 +26,14 @@ cd "$ROOT"
 log() { echo "=== $(date '+%F %T') $*"; }
 shard() { # name shard args...: one shard on GPU <shard>, resuming from its checkpoint; up to 5 attempts
   local name=$1 s=$2; shift 2
-  local out=$L/$name.s${s}of2.jlns attempt IN
+  local out=$L/$name.s${s}of2.jlns attempt IN RB=()
+  # R: the batched adjoint, 64 directions per pass on GPU0 and 48 on GPU1 (the display's ~1.5 GB)
+  case " $* " in *" --lrp "*) RB=(--r-batch $([ "$s" = 0 ] && echo 64 || echo 48));; esac
   for attempt in 1 2 3 4 5; do
     IN=()
     [ -f "$out" ] && IN=(--in "$out")
     env CUDA_VISIBLE_DEVICES=$s "$BIN" -m "$MODEL" --tokens-file data/mixed_ids.bin --chunk-len 128 --xpos \
-      --skip-first 16 --basis --mid --seed 42 --save-every 1 --shard "$s/2" "$@" --out "$out" "${IN[@]}" \
+      --skip-first 16 --basis --mid --seed 42 --save-every 1 --shard "$s/2" "$@" "${RB[@]}" --out "$out" "${IN[@]}" \
       >> "$LOGS/$name.s$s.log" 2>&1 && return 0
     echo "=== $(date '+%F %T') attempt $attempt failed (exit $?); resuming from the checkpoint in 60 s" >> "$LOGS/$name.s$s.log"
     sleep 60
@@ -54,5 +58,6 @@ lens() { # name n_windows args...
   log "$name done"
 }
 lens slens_mid_basis 32 --slens --dim-batch 16 --stride 15744
-lens rlens_mid_basis 24 --lrp --stride 20992
+R_WINDOWS=${R_WINDOWS:-24}
+lens rlens_mid_basis "$R_WINDOWS" --lrp --stride $(( (504498 - 128) / R_WINDOWS / 128 * 128 ))
 log "all done"
