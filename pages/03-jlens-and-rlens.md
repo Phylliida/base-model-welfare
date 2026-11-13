@@ -161,7 +161,36 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
     - their 0.06 at block 40: about 11 days;
     - block 20: 11-45 days.
   - The planned 24 exact windows (`runs/lensfit_mid.sh`, ~10-12 h for R) should give split-half ~0.28 at block 40, ~0.13 at 50, ~0.41 at 30 and ~0.57 at 20: about half the v2 fit's noise for the same GPU time.
-  - A batched R backward (several cotangent directions per graph, as the S fit's `--dim-batch`) would make the small 128-token matmuls tensor-core efficient. It probably cuts these times 2-3×, so it is worth building before any multi-day run.
+  - A batched R backward (several cotangent directions per graph, as the S fit's `--dim-batch`) would make the small 128-token matmuls tensor-core efficient. It probably cuts these times 2-3×, so it is worth building before any multi-day run. **Built the same evening, 4.2× (next section).**
+
+## The batched R adjoint (2026-11-12 evening)
+
+**Why the autodiff backward took 0.5 s per direction.** Its transposed weight products (`out_prod`) dequantize every weight to f32 for every direction and then run TF32 GEMMs: ~0.28 s of dequant traffic plus ~0.22 s of math (7.7 TFLOP per direction against the 3090's 35.6 TFLOPS TF32).
+
+**What was built** (llama.cpp `31e867d58`, `38f811bcd`):
+- **`jlens_build_adjoint` writes out the LRP block's adjoint** (the transpose of the S-lens tangent map). It runs B cotangent directions per pass and reads only the dt leaves. `jlens-fit --lrp --basis --r-batch B` fits with it; `--window-norms` works too.
+- **f16 weight products.** ggml-cuda `out_prod` gained an F16-src1 path (F16 GEMM, F32 accumulation, 71 TFLOPS dense). The adjoint scales each cotangent column to unit rms before the cast. The large MLP tensors skip their own scaling passes: their scale is carried through instead.
+- **Only the live positions [16, 127) are carried** (13% fewer columns). A cotangent at an earlier position only flows to positions before it, and none reaches position 127. Positions 0-15 enter only as context, through the leaves.
+- **Checks** (`--adjoint-check`):
+  - With TF32 off (`NVIDIA_TF32_OVERRIDE=0`), the f32 adjoint matches the fp32 autodiff to 2e-6, so the adjoint is exact.
+  - The f16 adjoint is within 2.3e-3 of exact at blocks 0-1 and 9e-5 near the target, the size of TF32's own error (both keep a 10-bit mantissa).
+  - The live-position version matches autodiff at every live position to ≤6e-4.
+
+**Speed per direction** (GPU0, target 59): autodiff 504 ms; adjoint TF32 at B=32 234 ms; f16 at B=64 148 ms, 135 ms after fusing the MLP scaling, **120 ms** with live positions only. That is 4.2× faster, ~78% of the f16 tensor peak for 6.7 TFLOP. B=128 does not fit in VRAM.
+- **One exact window** (6,144 directions) now takes ~12.5 min per GPU, so ~230 windows per day on both GPUs.
+
+**int8 tried and dropped** (`--r-int8`): transposed Q8_0 weight copies on ggml's int8 MMQ kernels.
+- On blocks 1-4 it ran at 5.3 vs 8.4 ms per direction (1.6×), with 0.6-1.5% error against autodiff that grows per block (MMQ rounds activations to 8-bit blocks).
+- The full model's transposed copy (~31 GB) would also need the two GPUs to split the layers and a CPU forward. So f16 stays.
+
+**What a day buys** (noise budget above, at ~230 windows):
+- split-half ≈0.04 at block 50 and 0.07 at block 45, both neuron-lens quality or better;
+- ≈0.09 at block 40 (≈0.9 read agreement);
+- 0.13 at block 30 and 0.18-0.2 at blocks 5-20.
+
+Their full setup (1,000 exact 128-token documents) would take ~4.3 days. 0.06 at block 40 (~540 windows) would take ~2.3 days.
+
+`runs/lensfit_mid.sh` now runs R with `--r-batch 64/48` and takes `R_WINDOWS` (windows spread evenly over `mixed_ids.bin`). The S-lens exact path (~190 ms per direction after its f16 change, primal recomputed every pass, no position trimming) is now the slower lens and could get the same treatment.
 - **The S monsters under true derivatives** (`runs/lens_diag/klens_monsters.sh`, 8 probes per window, the top-10 S windows and their neighbours, windows 0-99 as controls).
   - The K-lens is as extreme on 6 of the 10: window 1081 at 39-413× the median, 3839 at 219-765×, 3773 at 195-476×, 45 at 63-404×, 581 at 57-94×, 1836 at 23-47×. Under the S rules they are 38-430×.
   - On 4 the S rules amplify a smaller real effect: windows 3343 and 529 at K 3-11× against S 26-78×, 2776 at K 17-47× against S 62-193×, and 2861 at K 2× early (S 14-52×), though 19-32× from block 40.
