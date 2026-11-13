@@ -42,7 +42,7 @@ The **S-lens** came up on 2026-11-11 as the input-side counterpart (K_L = mean o
 | `rlens_rollout_w128.jlns` | R-lens, xpos, target block 59 | `mixed_ids.bin` (504,498 tokens), 2,000 windows | 128 | 40,000 / 4,440,000 | 10-06 |
 | **`rlens_rollout_mixed.jlns`** | **R-lens, xpos, target block 59, skip 16** | **`mixed_ids.bin`, continued to 3,930 windows** | **128** | **57,160 / 6,344,760** | **10-07** |
 | `lensfit/slens_rollout_mixed.jlns` (big disk, not `/mnt`) | S-lens, xpos, skip 16, all 61 blocks | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | 11-11 23:02 (halves kept as `keep.*`) |
-| `lensfit/rlens_rollout_mixed_v2.jlns` | R-lens with the fixed backward, xpos, target 59, skip 16 | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | 11-12 ~14:30 (see "Lens reliability") |
+| `lensfit/rlens_rollout_mixed_v2.jlns` | R-lens with the fixed backward, xpos, target 59, skip 16 | `mixed_ids.bin`, all 3,941 windows | 128 | 63,056 (16 per window) | 11-12 14:35 (halves kept as `keep.*`; see "Lens reliability") |
 
 The served file is `rlens_rollout_mixed.jlns` (backup in `/data2/homeo/artifacts/jlens/`). Its corpus `mixed_ids.bin` is the concatenation of `rollout_ids.bin` (the 192 FineWeb-seeded rollouts of `data/rollouts.jsonl`, ~2k tokens each, generated 2026-09-30 by `gen_rollouts.py`) and `rollout_ml_ids.bin` (54 rollouts from 18 hand-written multilingual seeds in `data/ml_seeds.txt`, `data/rollouts_ml.jsonl`, 2026-10-05). **Caveat found on 2026-10-13 and again on 10-20:** `gen_rollouts.py` never set `min_p`, so llama-server's default `min_p 0.05` truncated every one of these rollouts (mean surprisal 0.51 nats against mean entropy 0.70; only 0.15% of tokens above 5 nats). The lens was therefore fitted on slightly sharpened model text, not on pure ancestral samples. `gen_rollouts.py` was fixed on 2026-10-20 ([tooling](11-tooling-and-methodology.md)); the lens was not refitted.
 
@@ -99,12 +99,14 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
 
 | lens and fit pair | blocks 5-20 | block 30 | block 40 | block 43 | blocks 50-55 |
 |---|---|---|---|---|---|
-| old (served) R-lens, windows 0-1,999 vs 2,000-3,929 | 0.01-0.05 / ≤0.08 | 0.10 / 0.16 | 0.16 / 0.24 | 0.29 / 0.37 | 0.45-0.48 / 0.54-0.56 |
-| J-lens, rollout fit vs FineWeb fit | ~0 | 0.14 / 0.19 | 0.12 / 0.18 | 0.22 / 0.30 | 0.47-0.60 / 0.61-0.70 |
+| old (served) R-lens, windows 0-1,999 vs 2,000-3,929 (**shared probes, inflated**) | 0.01-0.05 / ≤0.08 | 0.10 / 0.16 | 0.16 / 0.24 | 0.29 / 0.37 | 0.45-0.48 / 0.54-0.56 |
+| J-lens, rollout fit vs FineWeb fit (**shared probes, inflated**) | ~0 | 0.14 / 0.19 | 0.12 / 0.18 | 0.22 / 0.30 | 0.47-0.60 / 0.61-0.70 |
+| R-lens v2, even vs odd windows (independent probes) | 0.11-0.22 / 0.20-0.28 | 0.20 / 0.27 | 0.19 / 0.25 | 0.28 / 0.32 | 0.31-0.35 / 0.41-0.42 |
+| R-lens v2 with the identity control variate | 0.12-0.22 / 0.20-0.28 | 0.23 / 0.29 | 0.21 / 0.31 | 0.34 / 0.42 | 0.64-0.73 / 0.69-0.76 |
 
 - **2026-11-11 S-lens**, even vs odd windows: 0.62 at block 1, 0.09 at block 2, ~0 from block 4.
 - **neuron-lens's Qwen lenses:** 0.89-0.99.
-- **So** the loom's lens readouts at mid layers (around block 40, where our probes are) are mostly noise. Only the last ~10 blocks are half-reliable. The J-lens is no better, so the LRP rules are not the cause.
+- **So** the loom's lens readouts at mid layers (around block 40, where our probes are) are mostly noise. Only the last ~10 blocks are half-reliable. The J-lens is no better, so the LRP rules are not the cause. (The afternoon's v2 fit and control variate below make blocks 50-55 usable, 0.64-0.73; block 40 stays at ~0.2.)
 
 **Signal vs noise** (the inner product of two independent halves estimates the true norm, `runs/lens_diag`, scratch `snr.py`).
 - R-lens off-diagonal signal-to-noise: ~1 at block 20, 1.5-2.8 from block 40.
@@ -123,8 +125,30 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
 - **Not the cause:**
   - per-position residual norms (rollout-probe captures: the top 1% of positions hold 1-5% of the sum of rms² at every block);
   - GLM's massive-activation dimensions (dim 4053 carries ~46% of the median position's |h|² at block 50, but excluding the top 20 rows leaves the S split-half unchanged).
-- **Open:** whether the S monsters are real Jacobians or an LRP-rule artifact (the LN rule holding 1/rms fixed at a near-zero-norm vector). The test is the K-lens (true derivatives) on the same windows.
-- **Either way the remedy looks cheap:** excluding or down-weighting the top ~1-2% of windows removes over 90% of the S noise variance.
+- **The S monsters are real Jacobians, not an LRP-rule artifact** (afternoon test below).
+- **The remedy looks cheap:** excluding or down-weighting the top ~1-2% of windows removes over 90% of the S noise variance.
+
+**The R-lens v2 and two noise findings (2026-11-12 afternoon).** The refit finished at 14:35 and was merged into `lensfit/rlens_rollout_mixed_v2.jlns` (63,056 probes, 6,999,216 positions; the halves kept as `keep.*`). The server still serves the old file.
+- **The old "independent fit" comparisons shared their probes.** Until `a6343f168` jlens-fit seeded one probe stream per run. A resumed or separate run with the same seed therefore drew the same probe vectors again.
+  - The probes' sampling noise is stored exactly in the target block (J_target = (1/N) Σ u uᵀ). The cosine between two fits' target-block noise is 0.88 for the J-lens rollout vs FineWeb fits, and 0.97 for the old R-lens's first run vs the whole file; independent fits give 0.
+  - So both rows marked "inflated" in the table above overstate reliability at deep blocks, where this noise dominates. The v2 halves (per-window seeding, even vs odd windows) are independent (cosine −0.000).
+  - Honest v2 read agreement: 0.19 / 0.25 at block 40 and 0.31-0.35 / 0.41-0.42 at blocks 50-55. Blocks 5-40 are as good as or better than the old fit's numbers.
+- **The identity control variate.** In deep blocks almost all of the R-lens's noise is the identity (residual) path sampled with rank-1 probes: Frobenius d/√N = 34.6 per half, against an off-diagonal signal of 15-30.
+  - The target block holds exactly that noise, so J − β(J_target − I) is unbiased and removes it. The best scalar β, fitted per block on the halves, equals the block's mean diagonal (0.20 at block 5, 0.46 at 40, 0.93 at 50, 1.01 at 58), so β = tr(J)/d needs no halves.
+  - Split-half (‖J_even − J_odd‖ / ‖J‖), plain → with the control variate: block 20 0.95 → 0.93, block 30 0.81 → 0.78, block 40 0.71 → 0.60, block 45 0.67 → 0.47, block 50 0.62 → 0.30, block 55 0.61 → 0.21, block 58 0.60 → 0.12.
+  - Read agreement (table above) roughly doubles at blocks 50-55 (0.31-0.35 → 0.64-0.73 top-1), but gains little at blocks 5-43, whose off-diagonal structure is window-limited. Even after the gain, the reads at blocks 50-55 match the logit lens about half the time (0.50-0.53).
+  - Code: `homeo/jlns_splithalf.py --cv`, `homeo/lens_read_agreement.py --cv`. The served lens and `jlens-readout` do not apply it yet; it is a per-block correction applied once to the merged file.
+- **The S monsters under true derivatives** (`runs/lens_diag/klens_monsters.sh`, 8 probes per window, the top-10 S windows and their neighbours, windows 0-99 as controls).
+  - The K-lens is as extreme on 6 of the 10: window 1081 at 39-413× the median, 3839 at 219-765×, 3773 at 195-476×, 45 at 63-404×, 581 at 57-94×, 1836 at 23-47×. Under the S rules they are 38-430×.
+  - On 4 the S rules amplify a smaller real effect: windows 3343 and 529 at K 3-11× against S 26-78×, 2776 at K 17-47× against S 62-193×, and 2861 at K 2× early (S 14-52×), though 19-32× from block 40.
+  - The neighbouring windows (W±1, adjacent text of the same document) are normal for both. In the controls, K at deep blocks is 0.4-0.8× S.
+  - **Each monster comes from one or two tokens, and the blow-up happens in block 1.** A `--skip-first` scan (dropping the first k positions as sources and targets) finds the positions. The block-0 output is normal, and block 1's is 35-120× what the same window gives without that token:
+    - window 3839, position 16: " lim" of limón;
+    - window 45, position 41: ".\n" (the window repeats its own opening there);
+    - window 1081, positions 20 and 44: "nac" of nacida and " m" of murió.
+    Dropping that position brings the window back into the controls' range.
+  - At three of the four positions, block-0 MLP neurons with activations in the thousands fire near their corpus maxima: 0:4011 at 4,084 (corpus max 4,574) and 0:2615 at −2,076 on " lim"; 0:14318, 0:11827 and 0:13433 at −1,800 to −2,700 on " m"; 6-9 sd. That suggests the massive-activation (attention-sink) machinery firing at a mid-window token, but it is not established. Block-1 neurons are extreme on two (1:4789 at 60 on " lim", 105 sd; 1:19340 at 40 on "nac", 45 sd).
+  - So the window average is genuinely dominated by rare hypersensitive tokens. For a lens of typical behaviour a trimmed mean is the right estimator.
 
 **Overnight incident.** The old fused gate/up activation views made the LRP backward read forward values through ggml's `0 * src` view backward. The pinned overnight binary hit NaN on window 455 (shard 1) and window 2736 (shard 0), where that graph's drifting forward overflowed. Both shards were resumed on the current binary, which uses weight views and a backward-only pass checked to read no forward value. The R refit's shard 0 sat idle 05:40-12:17 because the watcher followed only shard 1.
 
