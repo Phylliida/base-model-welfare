@@ -33,7 +33,7 @@ shard() { # name shard args...: one shard on GPU <shard>, resuming from its chec
     IN=()
     [ -f "$out" ] && IN=(--in "$out")
     env CUDA_VISIBLE_DEVICES=$s "$BIN" -m "$MODEL" --tokens-file data/mixed_ids.bin --chunk-len 128 --xpos \
-      --skip-first 16 --basis --mid --seed 42 --save-every 1 --shard "$s/2" "$@" "${RB[@]}" --out "$out" "${IN[@]}" \
+      --skip-first 16 --basis --mid --seed 42 --save-every "${SAVE_EVERY:-1}" --shard "$s/2" "$@" "${RB[@]}" --out "$out" "${IN[@]}" \
       >> "$LOGS/$name.s$s.log" 2>&1 && return 0
     echo "=== $(date '+%F %T') attempt $attempt failed (exit $?); resuming from the checkpoint in 60 s" >> "$LOGS/$name.s$s.log"
     sleep 60
@@ -53,11 +53,15 @@ lens() { # name n_windows args...
       --json "$L/$name$site.splithalf.json"
     python3 "$ROOT/base-model-welfare/homeo/jlns_merge.py" "$L/$name$site.jlns" "$L/$name.s0of2$site.jlns" "$L/$name.s1of2$site.jlns"
   done
+  # R: read agreement of the halves (block outputs) while they exist
+  case "$name" in rlens*) [ -f "$L/$name.read_agreement.txt" ] || python3 "$ROOT/base-model-welfare/homeo/lens_read_agreement.py" \
+    --r-halves "$L/$name.s0of2.jlns" "$L/$name.s1of2.jlns" > "$L/$name.read_agreement.txt" 2>&1 || true;; esac
   # the shards go only once both sites are merged (a rerun after a partial merge resumes from them)
   rm "$L/$name.s0of2.jlns" "$L/$name.s1of2.jlns" "$L/$name.s0of2.mid.jlns" "$L/$name.s1of2.mid.jlns"
   log "$name done"
 }
-lens slens_mid_basis 32 --slens --dim-batch 16 --stride 15744
+# ONLY="s r" (default) / "r" / "s": which lenses; SAVE_EVERY: windows per checkpoint (default 1)
+case " ${ONLY:-s r} " in *" s "*) lens slens_mid_basis 32 --slens --dim-batch 16 --stride 15744;; esac
 R_WINDOWS=${R_WINDOWS:-24}
-lens rlens_mid_basis "$R_WINDOWS" --lrp --stride $(( (504498 - 128) / R_WINDOWS / 128 * 128 ))
+case " ${ONLY:-s r} " in *" r "*) lens rlens_mid_basis "$R_WINDOWS" --lrp --stride $(( (504498 - 128) / R_WINDOWS / 128 * 128 ));; esac
 log "all done"
