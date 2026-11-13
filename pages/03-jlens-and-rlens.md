@@ -137,7 +137,31 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
   - The target block holds exactly that noise, so J − β(J_target − I) is unbiased and removes it. The best scalar β, fitted per block on the halves, equals the block's mean diagonal (0.20 at block 5, 0.46 at 40, 0.93 at 50, 1.01 at 58), so β = tr(J)/d needs no halves.
   - Split-half (‖J_even − J_odd‖ / ‖J‖), plain → with the control variate: block 20 0.95 → 0.93, block 30 0.81 → 0.78, block 40 0.71 → 0.60, block 45 0.67 → 0.47, block 50 0.62 → 0.30, block 55 0.61 → 0.21, block 58 0.60 → 0.12.
   - Read agreement (table above) roughly doubles at blocks 50-55 (0.31-0.35 → 0.64-0.73 top-1), but gains little at blocks 5-43, whose off-diagonal structure is window-limited. Even after the gain, the reads at blocks 50-55 match the logit lens about half the time (0.50-0.53).
-  - Code: `homeo/jlns_splithalf.py --cv`, `homeo/lens_read_agreement.py --cv`. The served lens and `jlens-readout` do not apply it yet; it is a per-block correction applied once to the merged file.
+  - Code: `homeo/jlns_splithalf.py --cv`, `homeo/lens_read_agreement.py --cv`, and `homeo/jlns_cv.py IN OUT`, which writes a corrected file (target block = I exactly, trailer not resumable).
+  - **Served since 2026-11-12 ~17:30:** `lensfit/rlens_rollout_mixed_v2cv.jlns` (`serve/config.sh`). The old lens stays at `/mnt/models/jlens/rlens_rollout_mixed.jlns`; `JLENS=<that path>` serves it again.
+- **Noise budget and what neuron-lens quality would take** (scratch `budget.py`). Per half, noise² = (s_w² + v_p/P) / W:
+  - s_w² = E‖J_w‖² − ‖J‖² is the window spread (from the R per-window norms);
+  - v_p = (d+1)(E‖J_w‖² − dβ²) is one probe's variance after the control variate;
+  - P is the number of probes per window and W the number of windows.
+  - The model reproduces the measured split-half: block 40 0.63 vs 0.60, block 50 0.305 vs 0.302, block 58 0.126 vs 0.126; it is ~10% high at blocks 5-20.
+  - The window spread relative to ‖J‖ is 1.4-1.5 at blocks 5-20, 1.0 at 30, 0.70 at 40, 0.32 at 50, 0.09 at 58. Theirs is about 0.46 per document.
+  - **Even with the control variate, the noise is almost all probe sampling:** at block 40, 16 probes per window add ~800× the window variance. More text does not help; more or exact probing does.
+  - Calibration: top-1 read agreement 0.42 at split-half 0.47 (block 45), 0.64 at 0.30, 0.73 at 0.21, 0.90 at 0.13 (block 58). Roughly, 0.9 agreement needs a split-half of ~0.12; neuron-lens reports ≤0.06 with 0.89-0.99.
+  - Exact-probed windows needed for split-half 0.06 (our 3,941 windows are enough text):
+
+| block | 5 | 20 | 30 | 40 | 45 | 50 | 55 |
+|---|---|---|---|---|---|---|---|
+| windows for 0.06 | 2,490 | 2,150 | 1,130 | 540 | 300 | 110 | 40 |
+| windows for ~0.12 (≈0.9 agreement) | 620 | 540 | 280 | 135 | 75 | 28 | 10 |
+
+  - With random probes instead, 0.06 at block 40 needs ~2,000 probes on each of our 3,941 windows: 8M probes, 128× the v2 fit, against 3.3M exact backward passes (540 × 6,144). Exact is ~2.5× cheaper.
+  - **Cost at the current backward speed** (~0.5 s per direction, ~51 min per exact window per GPU, ~2 windows per hour on both GPUs):
+    - ~0.9 agreement at block 50: about 14 h;
+    - ~0.9 agreement at block 40: about 3 days;
+    - their 0.06 at block 40: about 11 days;
+    - block 20: 11-45 days.
+  - The planned 24 exact windows (`runs/lensfit_mid.sh`, ~10-12 h for R) should give split-half ~0.28 at block 40, ~0.13 at 50, ~0.41 at 30 and ~0.57 at 20: about half the v2 fit's noise for the same GPU time.
+  - A batched R backward (several cotangent directions per graph, as the S fit's `--dim-batch`) would make the small 128-token matmuls tensor-core efficient. It probably cuts these times 2-3×, so it is worth building before any multi-day run.
 - **The S monsters under true derivatives** (`runs/lens_diag/klens_monsters.sh`, 8 probes per window, the top-10 S windows and their neighbours, windows 0-99 as controls).
   - The K-lens is as extreme on 6 of the 10: window 1081 at 39-413× the median, 3839 at 219-765×, 3773 at 195-476×, 45 at 63-404×, 581 at 57-94×, 1836 at 23-47×. Under the S rules they are 38-430×.
   - On 4 the S rules amplify a smaller real effect: windows 3343 and 529 at K 3-11× against S 26-78×, 2776 at K 17-47× against S 62-193×, and 2861 at K 2× early (S 14-52×), though 19-32× from block 40.
