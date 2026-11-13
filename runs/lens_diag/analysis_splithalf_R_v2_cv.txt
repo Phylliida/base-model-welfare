@@ -1,0 +1,2 @@
+split-half (|J_even - J_odd| / |J|) with the identity control variate, 31536+31520 probes, 3500496+3498720 positions:
+  L0: 1.102  L5: 0.978  L10: 0.936  L15: 0.964  L20: 0.935  L25: 0.864  L30: 0.780  L35: 0.689  L40: 0.602  L45: 0.473  L50: 0.302  L55: 0.212  L60: nan

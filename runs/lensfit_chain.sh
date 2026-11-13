@@ -14,7 +14,7 @@ log() { echo "=== $(date '+%F %T') $*"; }
 restart_server() {
   if pgrep -x llama-server > /dev/null; then log "a llama-server is already running; not starting the lens server"; return; fi
   log "restarting the lens server"
-  (cd "$SV" && nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
+  (cd "$SV" && CUDA_VISIBLE_DEVICES=1 nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
 }
 trap restart_server EXIT
 cd "$ROOT"

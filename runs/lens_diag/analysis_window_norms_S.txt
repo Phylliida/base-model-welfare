@@ -1,0 +1,49 @@
+/home/bepis/prog/llm-tests/base-model-welfare/runs/lens_diag/window_norms_S: 3941 windows, 61 blocks; non-finite entries: 0
+ block |  median     p90     p99     max | share of sum|J|^2 in top 1% / 5% / 10% | odd share | corr(log|J|, distinct)
+     0 |    84.1    97.6     135     214 | 0.03 / 0.10 / 0.17                    | 0.50      | -0.21
+     2 |     101     117 1.01e+03 1.14e+04 | 0.91 / 0.94 / 0.95                    | 0.74      | -0.03
+     5 |     113     136 1.18e+03 1.43e+04 | 0.92 / 0.95 / 0.95                    | 0.75      | -0.05
+    10 |     122     158 1.39e+03 1.61e+04 | 0.93 / 0.96 / 0.96                    | 0.77      | -0.07
+    20 |     183     314 2.27e+03 3.68e+04 | 0.95 / 0.97 / 0.98                    | 0.82      | -0.07
+    30 |     213     382 2.85e+03 7.47e+04 | 0.96 / 0.98 / 0.99                    | 0.86      | -0.02
+    40 |     531 1.15e+03 6.2e+03 2.27e+05 | 0.97 / 0.98 / 0.99                    | 0.86      | +0.17
+    50 | 1.29e+03 2.92e+03 1.33e+04 7.35e+05 | 0.98 / 0.99 / 0.99                    | 0.90      | +0.22
+    60 | 2.06e+03 4.66e+03 2.26e+04 1.02e+06 | 0.98 / 0.99 / 0.99                    | 0.91      | +0.08
+
+bigram-repeat quartiles: edges [0.108, 0.207, 0.568]; share of sum|J_w|^2 per quartile (low -> high copyability):
+  block  0: 0.23  0.23  0.26  0.28   corr(log|J|, bigram repeats) +0.23   corr(log|J|, seen-token share) +0.20
+  block  2: 0.20  0.11  0.14  0.55   corr(log|J|, bigram repeats) +0.03   corr(log|J|, seen-token share) +0.03
+  block  5: 0.18  0.12  0.14  0.56   corr(log|J|, bigram repeats) +0.05   corr(log|J|, seen-token share) +0.04
+  block 10: 0.18  0.09  0.14  0.59   corr(log|J|, bigram repeats) +0.07   corr(log|J|, seen-token share) +0.07
+  block 20: 0.10  0.15  0.14  0.61   corr(log|J|, bigram repeats) +0.06   corr(log|J|, seen-token share) +0.07
+  block 30: 0.09  0.50  0.09  0.32   corr(log|J|, bigram repeats) +0.01   corr(log|J|, seen-token share) +0.02
+  block 40: 0.07  0.64  0.11  0.17   corr(log|J|, bigram repeats) -0.18   corr(log|J|, seen-token share) -0.17
+  block 50: 0.04  0.78  0.09  0.09   corr(log|J|, bigram repeats) -0.23   corr(log|J|, seen-token share) -0.21
+  block 60: 0.04  0.65  0.09  0.23   corr(log|J|, bigram repeats) -0.09   corr(log|J|, seen-token share) -0.07
+
+top 25 windows by sum over blocks 20-60 of (|J_w| / median)^2:
+  window  1081 (odd): score  6.07e+06, distinct 0.64, periodic 0.02, bigram rep 0.14  ' conocÃŃan como "George y Liz". Tuvieron dos hijas: Nancy Stewart Byers (nacida en 1940) y la poeta '
+  window  3839 (odd): score  9.37e+05, distinct 0.12, periodic 0.06, bigram rep 0.97  ' de naranja\\n- 1 cucharada de ralladura de limÃ³n\\n- 1 cucharada de ralladura de naranja\\n- 1 cuchar'
+  window  1836 (even): score  8.32e+05, distinct 0.48, periodic 0.03, bigram rep 0.24  ' This drill will help the player improve their shooting and passing skills.\\n1v1 Soccer Passing Dril'
+  window   581 (odd): score  5.66e+05, distinct 0.34, periodic 0.02, bigram rep 0.62  ' who are not proficient in reading has increased by 20 percent over the last decade. This is a probl'
+  window  3773 (odd): score  4.25e+05, distinct 0.13, periodic 0.00, bigram rep 0.95  'ØªØ¨ Ø¹ÙĨ Ø§ÙĦØ¯ÙĬÙĨ ÙĪØ§ÙĦØ³ÙĬØ§Ø³Ø© ÙģÙĬ Ø§ÙĦØ´Ø±ÙĤ Ø§ÙĦØ£ÙĪØ³Ø·\\nÙĥØªØ¨ Ø¹ÙĨ Ø§ÙĦØ¯ÙĬÙĨ ÙĪØ§ÙĦØ³Ù'
+  window    45 (odd): score   3.7e+05, distinct 0.25, periodic 0.02, bigram rep 0.81  " for years.\\nThe lawyers say that Dziedzic's use of peyote was not a religious practice because he d"
+  window  3343 (odd): score  2.35e+05, distinct 0.42, periodic 0.03, bigram rep 0.38  'ï¼ĮèĢĮæ³¢åĩ½æķ°çļĦå¹³æĸ¹åĪĻä»£è¡¨äºĨç²ĴåŃĲåľ¨æŁĲå¤Ħåĩºçİ°çļĦæ¦ĤçİĩãĢĤèĸĽå®ļè°Ķæĸ¹ç¨ĭæĺ¯éĩıåŃĲåĬĽåŃ¦ç'
+  window   529 (odd): score  2.24e+05, distinct 0.69, periodic 0.03, bigram rep 0.04  ' fashionable ideas for you to consider. Today, IâĢĻm sharing 50+ cool black nails youâĢĻll want to t'
+  window  2776 (even): score  2.04e+05, distinct 0.64, periodic 0.02, bigram rep 0.09  ' it. Thus, the statue of Serapis would have resembled a Greek statue of Zeus in appearance but it wo'
+  window  2861 (odd): score  1.16e+05, distinct 0.07, periodic 0.00, bigram rep 1.00  'âĢĵ International Christian School of Tortuguero\\nâĢĵ International Christian School of Tortuguero\\n'
+  window   210 (even): score  8.47e+04, distinct 0.56, periodic 0.02, bigram rep 0.13  '.\\nProgram SelectTM also performs a different analysis in the case\\nof peptides that are predicted t'
+  window  1521 (odd): score  7.98e+04, distinct 0.64, periodic 0.08, bigram rep 0.09  ' experienced and reliable SEO service provider in India, then we are the right choice for you. Conta'
+  window  3395 (odd): score  7.56e+04, distinct 0.63, periodic 0.01, bigram rep 0.18  'ãĢĤ\\n\\nåĮĹäº¬å¤§åŃ¦æĺ¯ä¸ĢæīĢåİĨåı²æĤłä¹ħãĢģåŃ¦æľ¯å®ŀåĬĽéĽĦåİļãĢģæł¡åĽŃæĸĩåĮĸçĭ¬çī¹çļĦçŁ¥åĲįé«ĺçŃīåŃ¦'
+  window   828 (even): score  4.06e+04, distinct 0.44, periodic 0.06, bigram rep 0.35  ' is 60Â° and the foot of the ladder is 8 feet away from the wall. Find the length of the ladder.\\nLe'
+  window  3912 (even): score  3.98e+04, distinct 0.78, periodic 0.01, bigram rep 0.02  ' ambienti privati e si sviluppa intorno alle corti. Il rapporto con le nuove scoperte, come la rotaz'
+  window  3033 (odd): score  3.36e+04, distinct 0.68, periodic 0.03, bigram rep 0.07  ' without sacrificing their careers.\\nHowever, the digital nomad lifestyle is not without its challen'
+  window  3034 (even): score  3.28e+04, distinct 0.60, periodic 0.02, bigram rep 0.14  ' effectively, stay motivated, and avoid distractions while working independently.\\nCommunication ski'
+  window   120 (even): score  3.11e+04, distinct 0.59, periodic 0.02, bigram rep 0.14  ' adult or professional. They can offer guidance and support, and help you to take action against the'
+  window   447 (odd): score  2.63e+04, distinct 0.62, periodic 0.05, bigram rep 0.15  'Cells[colIndex].Value.ToString();\\n\\n        MessageBox.Show(texto);\\n\\n    }\\n\\nWhen the program is'
+  window  3684 (even): score  2.52e+04, distinct 0.74, periodic 0.02, bigram rep 0.08  'ãĥ¡ãĥ¼ãĤ¸ãĤĴç«¯çļĦãģ«ä¼ĿãģĪãĤĭãģŁãĤģãģ«ãĢģå°ĳãģĹãĤ¢ãĥ¬ãĥ³ãĤ¸ãĤĴå¤īãģĪãģ¦ãģĦãģ¾ãģĻãĢįãģ¨ãĤ³ãĥ¡ãĥ³ãĥĪã'
+  window  3319 (odd): score  2.44e+04, distinct 0.30, periodic 0.02, bigram rep 0.74  'æİ¨åĬ¨éĩıåŃĲåĬĽåŃ¦çļĦè¿Ľä¸ĢæŃ¥åıĳå±ķåĴĮåºĶçĶ¨ãĢĤåĲĮæĹ¶ï¼ĮæĪĳä»¬ä¹ŁåºĶè¯¥åĬłå¼ºå¯¹èĥ½éĩıæľ¬å¾ģåĢ¼çļĦç'
+  window  2015 (odd): score  2.38e+04, distinct 0.67, periodic 0.04, bigram rep 0.06  ' also other factors that can be attributed to this. It is important to look at these factors.\\nDiffe'
+  window  3436 (even): score  2.18e+04, distinct 0.30, periodic 0.05, bigram rep 0.61  'åĳĺä¸ļåĬ¡èĥ½åĬĽéĹ®é¢ĺåĴĮè£ģåĪ¤åĳĺæĢĿæĥ³ä½ľé£İéĹ®é¢ĺåį³è£ģåĪ¤åĳĺä¸ļåĬ¡æĬĢæľ¯æ°´å¹³ä½İãĢģæĢĿæĥ³ä½ľé£İä'
+  window  2734 (even): score  2.15e+04, distinct 0.50, periodic 0.02, bigram rep 0.26  ' she will ovulate around day 14. However, if a woman has an irregular cycle, it can be difficult to '
+  window  3215 (odd): score  2.04e+04, distinct 0.65, periodic 0.04, bigram rep 0.06  'è¡Įä¸ºãĢģåħ´è¶£çĪ±å¥½çŃīæķ°æį®,äººå·¥æĻºèĥ½åı¯ä»¥ä¸ºæ¯ıä¸ªåŃ¦çĶŁæİ¨èįĲéĢĤåĲĪèĩªå·±çļĦåŃ¦ä¹łèµĦæºĲåĴĮ'

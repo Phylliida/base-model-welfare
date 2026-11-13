@@ -1,0 +1,49 @@
+/home/bepis/prog/llm-tests/base-model-welfare/runs/lens_diag/window_norms_R: 3941 windows, 60 blocks; non-finite entries: 0
+ block |  median     p90     p99     max | share of sum|J|^2 in top 1% / 5% / 10% | odd share | corr(log|J|, distinct)
+     0 | 1.65e+03 4.33e+03 8.1e+03 2.7e+04 | 0.14 / 0.36 / 0.52                    | 0.51      | +0.15
+     2 |     472 1.18e+03 1.96e+03 4.27e+03 | 0.11 / 0.32 / 0.48                    | 0.50      | +0.12
+     5 |     266     635 1.12e+03 2.21e+03 | 0.12 / 0.32 / 0.47                    | 0.49      | +0.04
+    10 |     155     321     530     806 | 0.09 / 0.26 / 0.40                    | 0.50      | -0.02
+    20 |    89.7     149     246     529 | 0.08 / 0.22 / 0.33                    | 0.50      | -0.05
+    30 |    68.8    96.1     136     197 | 0.04 / 0.14 / 0.23                    | 0.50      | -0.18
+    40 |    62.8    70.8    81.6     108 | 0.02 / 0.08 / 0.14                    | 0.50      | -0.28
+    50 |    82.1    85.3    88.1    94.2 | 0.01 / 0.06 / 0.11                    | 0.50      | -0.50
+    59 |    78.4    79.3      80    81.2 | 0.01 / 0.05 / 0.10                    | 0.50      | -0.01
+
+bigram-repeat quartiles: edges [0.108, 0.207, 0.568]; share of sum|J_w|^2 per quartile (low -> high copyability):
+  block  0: 0.25  0.26  0.30  0.19   corr(log|J|, bigram repeats) -0.16   corr(log|J|, seen-token share) -0.14
+  block  2: 0.27  0.26  0.31  0.17   corr(log|J|, bigram repeats) -0.14   corr(log|J|, seen-token share) -0.11
+  block  5: 0.24  0.25  0.30  0.21   corr(log|J|, bigram repeats) -0.05   corr(log|J|, seen-token share) -0.03
+  block 10: 0.23  0.24  0.29  0.23   corr(log|J|, bigram repeats) +0.01   corr(log|J|, seen-token share) +0.03
+  block 20: 0.22  0.24  0.29  0.25   corr(log|J|, bigram repeats) +0.02   corr(log|J|, seen-token share) +0.06
+  block 30: 0.21  0.24  0.27  0.28   corr(log|J|, bigram repeats) +0.15   corr(log|J|, seen-token share) +0.19
+  block 40: 0.23  0.24  0.27  0.27   corr(log|J|, bigram repeats) +0.24   corr(log|J|, seen-token share) +0.29
+  block 50: 0.23  0.24  0.26  0.26   corr(log|J|, bigram repeats) +0.46   corr(log|J|, seen-token share) +0.50
+  block 59: 0.24  0.24  0.26  0.25   corr(log|J|, bigram repeats) +0.00   corr(log|J|, seen-token share) +0.01
+
+top 25 windows by sum over blocks 20-59 of (|J_w| / median)^2:
+  window  1247 (odd): score       217, distinct 0.37, periodic 0.04, bigram rep 0.43  ' a great example of how to make the game feel more tactical. Because the way it handles the game mec'
+  window   627 (odd): score       204, distinct 0.68, periodic 0.02, bigram rep 0.01  '. In addition to the high costs of purchasing a ticket, there are also taxes and fees associated wit'
+  window  1688 (even): score       175, distinct 0.20, periodic 0.08, bigram rep 0.84  ' the world is a bit of a departure from the way we normally make music. The album is more of a sound'
+  window  1626 (even): score       167, distinct 0.38, periodic 0.07, bigram rep 0.53  ' need to be aware of the barometric pressure of the atmosphere and how it can affect our dives.\\nThe'
+  window  2593 (odd): score       165, distinct 0.48, periodic 0.06, bigram rep 0.25  ' program, and the methods used to measure progress. They will also learn how to apply the science of'
+  window  2135 (odd): score       154, distinct 0.59, periodic 0.03, bigram rep 0.14  ' a more pleasant shopping experience.\\nThere are a few different ways that you can incorporate scent'
+  window  2943 (odd): score       152, distinct 0.07, periodic 0.42, bigram rep 0.98  ' a function is the derivative of the function.\\nThe derivative of a function is the integral of the '
+  window   626 (even): score       152, distinct 0.65, periodic 0.02, bigram rep 0.07  '. In some cases, the money raised is invested in other ventures, such as housing or medical research'
+  window  1339 (odd): score       151, distinct 0.16, periodic 0.06, bigram rep 0.90  ' professional. IâĢĻm going to try to write in a way that is more interesting, and IâĢĻm going to try'
+  window  2942 (even): score       145, distinct 0.07, periodic 0.42, bigram rep 0.99  ' integral of the function.\\nThe derivative of a function is the derivative of the function.\\nThe der'
+  window  2712 (even): score       144, distinct 0.55, periodic 0.04, bigram rep 0.19  ' important predictors and reduce the complexity of the model, which can make it easier to interpret '
+  window   981 (odd): score       141, distinct 0.64, periodic 0.02, bigram rep 0.11  ' at Lund University. âĢľHowever, the results clearly show that high blood pressure is an independent'
+  window  2053 (odd): score       139, distinct 0.18, periodic 0.05, bigram rep 0.80  ' world is a big place. ItâĢĻs a big one because the world is a big place.\\nWe are a part of this mis'
+  window  1589 (odd): score       135, distinct 0.45, periodic 0.05, bigram rep 0.22  ' that you should be doing more than you are doing. When I talk about this I am talking about things '
+  window   222 (even): score       131, distinct 0.32, periodic 0.02, bigram rep 0.65  ' is not liable for any costs incurred in\\nconnection with the use of the program, including but not '
+  window   181 (odd): score       130, distinct 0.48, periodic 0.06, bigram rep 0.29  ' you want to increase student engagement? Do you want to improve student test scores? What do you wa'
+  window  2817 (odd): score       130, distinct 0.48, periodic 0.22, bigram rep 0.38  ' been outspoken about Trump, telling CNNâĢĻs Don Lemon in January 2020 that the president was âĢľign'
+  window  1586 (even): score       128, distinct 0.51, periodic 0.03, bigram rep 0.21  ' that was intended to promote the childrenâĢĻs learning. Now I understood that the goal was simply t'
+  window  2550 (even): score       124, distinct 0.52, periodic 0.05, bigram rep 0.19  'âĢĻt do them. I am going to have to find a way to do them.\\nI was reading a book about how to make m'
+  window   557 (odd): score       124, distinct 0.33, periodic 0.02, bigram rep 0.70  ' offers. If you have any questions, please contact us at [email protected]. This promotion is not va'
+  window  2334 (even): score       123, distinct 0.52, periodic 0.04, bigram rep 0.14  ' gallery.\\nBut there are ways to make the app more user friendly.\\nHereâĢĻs how to use Instagram in '
+  window   168 (even): score       121, distinct 0.57, periodic 0.03, bigram rep 0.18  ' about your risk of AlzheimerâĢĻs, talk to your doctor about whether exercise might be right for you'
+  window  1806 (even): score       117, distinct 0.41, periodic 0.06, bigram rep 0.41  "'re safe, when in reality, they're the ones creating all the danger. \\n\\nBut here's the thing: the U"
+  window  3360 (even): score       116, distinct 0.60, periodic 0.04, bigram rep 0.15  'åıĺåĮĸãĢĤè¿Ļç§įå¥ĩçī¹çļĦçİ°è±¡è®©ç§ĳåŃ¦å®¶ä»¬ä¸įç¦ģæĦŁåı¹ï¼Įå¾®è§Ĥä¸ĸçķĮä¸ŃçļĦç²ĴåŃĲè¡Įä¸ºç«ŁçĦ¶å¦Ĥæ'
+  window  1848 (even): score       114, distinct 0.65, periodic 0.05, bigram rep 0.14  ' fired from his job at the OIG.\\nWeber was a 19-year veteran of the OIG, and he had been the deputy '

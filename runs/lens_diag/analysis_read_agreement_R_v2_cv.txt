@@ -1,0 +1,12 @@
+vocab 151343, kept 52492
+/home/bepis/prog/llm-tests/base-model-welfare/homeo/lens_read_agreement.py:31: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:206.)
+  return torch.from_numpy(np.ascontiguousarray(a, dtype=np.float32))
+== R write (output side), keep.rlens_rollout_mixed_v2.s0of2.jlns vs keep.rlens_rollout_mixed_v2.s1of2.jlns, identity control variate (target blocks 59, 59); top-1 agreement / top-10 overlap
+  block  5: halves 0.12 / 0.26   vs logit lens: A 0.00 / 0.00, B 0.00 / 0.00
+  block 10: halves 0.22 / 0.28   vs logit lens: A 0.00 / 0.01, B 0.01 / 0.01
+  block 20: halves 0.15 / 0.20   vs logit lens: A 0.01 / 0.01, B 0.00 / 0.01
+  block 30: halves 0.23 / 0.29   vs logit lens: A 0.01 / 0.02, B 0.02 / 0.03
+  block 40: halves 0.21 / 0.31   vs logit lens: A 0.05 / 0.09, B 0.03 / 0.08
+  block 43: halves 0.34 / 0.42   vs logit lens: A 0.13 / 0.18, B 0.13 / 0.19
+  block 50: halves 0.64 / 0.69   vs logit lens: A 0.52 / 0.56, B 0.50 / 0.56
+  block 55: halves 0.73 / 0.76   vs logit lens: A 0.52 / 0.64, B 0.53 / 0.64

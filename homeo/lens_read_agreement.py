@@ -90,7 +90,19 @@ def run_s(layers, n=256):
         del up
 
 
-def run_r(layers, n=256, halves=None):
+def target_block(arr):  # the R-lens target block: the last stored block (J_target = the identity, sampled)
+    return max(l for l in range(arr.shape[0]) if np.any(arr[l, :4]))
+
+
+def cv(J, JT):
+    """Identity control variate. J_target = (1/N) sum u u^T exactly (E = I), so J - beta (J_target - I) stays unbiased.
+    The probes' sampling noise enters J through its scalar (identity) part, so beta = tr(J) / d is the best scalar
+    coefficient (fitted per block on the v2 halves it matched the mean diagonal: 0.20 at block 5, 0.46 at 40, 1.01 at 58)."""
+    beta = torch.diagonal(J).mean()
+    return J - beta * (JT - torch.eye(NE))
+
+
+def run_r(layers, n=256, halves=None, use_cv=False):
     if halves:  # two independent fits (e.g. the shards of one fit), each normalized by its own position count
         pa, pb = halves
         na, nb_ = hdr(pa)[5], hdr(pb)[5]
@@ -103,6 +115,13 @@ def run_r(layers, n=256, halves=None):
         a, m = mm(pa), mm(pm)
         getB = lambda L: (torch.from_numpy(m[L].T.copy()) - torch.from_numpy(a[L].T.copy())) / (nm - na)
         title = 'old R-lens, windows 0-1999 vs 2000-3929'
+    getA = lambda L: torch.from_numpy(a[L].T.copy()) / na
+    if use_cv:
+        ta, tb = target_block(a), target_block(b if halves else m)
+        JAT, JBT = getA(ta), getB(tb)
+        getA0, getB0 = getA, getB
+        getA, getB = (lambda L: cv(getA0(L), JAT)), (lambda L: cv(getB0(L), JBT))
+        title += f', identity control variate (target blocks {ta}, {tb})'
     wu = W('output.weight')[kept].half()               # [kept, d]
     gf = W('output_norm.weight')
     print(f'== R write (output side), {title}; top-1 agreement / top-10 overlap')
@@ -112,7 +131,7 @@ def run_r(layers, n=256, halves=None):
         f = down.shape[1]
         sel = torch.randperm(f, generator=gen)[:n]
         w = (down[:, sel] * gp[:, None]).T             # [n, d] write vectors
-        JA = torch.from_numpy(a[L].T.copy()) / na  # J[i, j]: target i <- block L j
+        JA = getA(L)                                   # J[i, j]: target i <- block L j
         JB = getB(L)
         def reads(J):
             y = w if J is None else w @ J.T           # rows (J w)^T
@@ -124,15 +143,18 @@ def run_r(layers, n=256, halves=None):
         del down
 
 
-# usage: lens_read_agreement.py [s] [r] [--r-halves A.jlns B.jlns]
+# usage: lens_read_agreement.py [s] [r] [--r-halves A.jlns B.jlns] [--cv]
 #   s: the 2026-11-11 S-lens halves, r: the old R-lens's two fits (paths above), --r-halves: any two R-lens fits
+#   --cv: R reads with the identity control variate (J - J_target + I)
+# Caveat for 'r': the old jlens-fit seeded its probe stream once per run, so the continuation (windows 2000+) reused
+# the first run's probe vectors and the two "fits" share noise; their agreement is inflated. Use independent shards.
 # First results (2026-11-12): S read halves top-1 0.62 at block 1, 0.09 at 2, ~0 from 4; R write halves 0.01-0.05 at
 # blocks 5-20, 0.16 at 40, 0.45-0.48 at 50-55 (neuron-lens's Qwen lenses: 0.89-0.99)
 if __name__ == '__main__':
     if 's' in sys.argv[1:]:
         run_s((1, 2, 4, 8, 12, 16, 24, 40))
     if 'r' in sys.argv[1:]:
-        run_r((5, 10, 20, 30, 40, 43, 50, 55))
+        run_r((5, 10, 20, 30, 40, 43, 50, 55), use_cv='--cv' in sys.argv)
     if '--r-halves' in sys.argv:
         i = sys.argv.index('--r-halves')
-        run_r((5, 10, 20, 30, 40, 43, 50, 55), halves=(sys.argv[i + 1], sys.argv[i + 2]))
+        run_r((5, 10, 20, 30, 40, 43, 50, 55), halves=(sys.argv[i + 1], sys.argv[i + 2]), use_cv='--cv' in sys.argv)

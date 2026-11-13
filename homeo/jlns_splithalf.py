@@ -5,7 +5,10 @@ Per block: || J_even - J_odd || / || J || (Frobenius), with J_x = M_x / n_positi
 neuron-lens's `Accumulator.split_half` (their release reports it per lens and target). For random probing it measures
 probe and window noise together; for --basis it measures the window sample alone.
 
-usage: jlns_splithalf.py SHARD0 SHARD1 [--json OUT]
+--cv (R-lens): the identity control variate. Each shard's target block is J_T = (1/N) sum u u^T exactly (E = I); every
+block becomes J - beta (J_T - I) with beta = tr(J) / d, which removes the probes' sampling noise in J's identity part.
+
+usage: jlns_splithalf.py SHARD0 SHARD1 [--json OUT] [--cv]
 """
 import json
 import struct
@@ -27,6 +30,9 @@ def header(path):
 def main():
     args = sys.argv[1:]
     out = None
+    use_cv = '--cv' in args
+    if use_cv:
+        args.remove('--cv')
     if '--json' in args:
         i = args.index('--json')
         out = args[i + 1]
@@ -39,15 +45,23 @@ def main():
     a = np.memmap(args[0], dtype=np.float32, mode='r', offset=32, shape=(nl, ne * ne))
     b = np.memmap(args[1], dtype=np.float32, mode='r', offset=32, shape=(nl, ne * ne))
     sh = []
+    if use_cv:
+        ta = max(l for l in range(nl) if np.any(a[l, :4]))
+        tb = max(l for l in range(nl) if np.any(b[l, :4]))
+        eye = np.zeros(ne * ne); eye[::ne + 1] = 1.0
+        xt, yt = a[ta].astype(np.float64) - n0 * eye, b[tb].astype(np.float64) - n1 * eye
     for layer in range(nl):
         x, y = a[layer].astype(np.float64), b[layer].astype(np.float64)
+        if use_cv and np.any(x[:4]):
+            x = x - x[::ne + 1].mean() * xt / n0
+            y = y - y[::ne + 1].mean() * yt / n1
         pooled = np.linalg.norm(x + y) / (n0 + n1)
         sh.append(float(np.linalg.norm(x / n0 - y / n1) / pooled) if pooled > 0 else float('nan'))
-    print(f'split-half (|J_even - J_odd| / |J|), {p0}+{p1} probes, {n0}+{n1} positions:')
+    print(f'split-half (|J_even - J_odd| / |J|){" with the identity control variate" if use_cv else ""}, {p0}+{p1} probes, {n0}+{n1} positions:')
     print('  ' + '  '.join(f'L{layer}: {sh[layer]:.3f}' for layer in range(0, nl, 5)))
     if out:
         with open(out, 'w') as f:
-            json.dump({'shards': args, 'probes': [p0, p1], 'positions': [n0, n1], 'split_half': sh}, f, indent=1)
+            json.dump({'shards': args, 'probes': [p0, p1], 'positions': [n0, n1], 'cv': use_cv, 'split_half': sh}, f, indent=1)
 
 
 if __name__ == '__main__':

@@ -62,7 +62,7 @@ python3 base-model-welfare/homeo/window_norms_analysis.py "$D/window_norms_R" --
 
 log "3. lens server on GPU1; R refit shard 0 resumed on GPU0"
 if ! pgrep -x llama-server > /dev/null; then
-  (cd "$SV" && nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
+  (cd "$SV" && CUDA_VISIBLE_DEVICES=1 nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
 fi
 OUT0=$L/rlens_rollout_mixed_v2.s0of2.jlns; OUT1=$L/rlens_rollout_mixed_v2.s1of2.jlns
 echo "=== $(date '+%F %T') lens_after.sh: resuming with the current build" >> "$ROOT/base-model-welfare/runs/rlens/fit.s0.log"

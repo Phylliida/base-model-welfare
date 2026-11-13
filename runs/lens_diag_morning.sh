@@ -62,7 +62,7 @@ log "   $(tail -1 "$D/neurons.s0.log")  |  $(tail -1 "$D/neurons.s1.log")"
 
 log "6. restarting the lens server"
 if ! pgrep -x llama-server > /dev/null; then
-  (cd "$SV" && nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
+  (cd "$SV" && CUDA_VISIBLE_DEVICES=1 nohup bash lens_server.sh > logs/lens_server.log 2>&1 & echo $! > "$SV/logs/lens_server.pid")
 fi
 log "7. split-half of the R refit (kept shards)"
 K0=$ROOT/lensfit/keep.rlens_rollout_mixed_v2.s0of2.jlns; K1=$ROOT/lensfit/keep.rlens_rollout_mixed_v2.s1of2.jlns

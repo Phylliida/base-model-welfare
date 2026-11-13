@@ -1,0 +1,61 @@
+2 part(s), 61 blocks x 23040 neurons, 2032350 positions
+  L40:19589 +  act_top 3.45  rate 1.61e-04  mean +0.00541  std 0.0815
+          6.94  'mnis Gets Hon\\norary Degree from Bolivia\\n1 1 :\\ns. .bboit Maglnnls[[.\\n]]Samuel Abbott Siaginn'
+          5.56  ' percent in 2013. But opposition parties and trade unions project a rate of 24 percent.\\nProfessor Anália[[ Torres]] at the Technical University of Lisbon'
+          4.89  ' nice finish from another wonderful through ball by Argentine Jonas Gutierrez.\\nMichael Owen – after scoring Newcastle’s vital first goal yesterday[[\\n]]It looks like this week is'
+           4.5  'conduct Against Teresa A. Sullivan, Elizabeth Warren, and Jay Westbrook, is now the President of the University of California system[[\\n]]The lack of serious scrutiny of'
+  L40:380 +  act_top 1.44  rate 2.34e-03  mean -0.00212  std 0.0758
+          2.13  ' the museum’s largest fundraiser of the year and features a wide array of gift items that are sure to delight the art enthusiasts[[ and]] style-conscious folks in your life'
+          1.81  ' Hatje Cantz. Her work is in the collection of NY MOMA, SF MOMA, The Tate Modern and[[ numerous]] private collections.\\nA one-w'
+          1.79  ' Increased traffic led to a number of major and minor realignments of US 66 through the years, particularly in the[[ years]] immediately following World War II when'
+          1.63  " States, Canada, Mexico, England, Germany, France, Argentina, Brazil, Russia, Hungary, the Philippines, and[[ many]] more. However, there's"
+  L40:11771 +  act_top 1.83  rate 6.90e-04  mean +0.00203  std 0.095
+          4.22  '24 lbs. http://www.innovakayak.com/store/store.aspx#!/~/product/category=184322&id[[=]]465855\\nT'
+          3.32  'chocardiography Imaging and Biomarkers. J Indian Acad Echocardiogr Cardiovasc Imaging 2022[[;]]6:45-52\\n'
+          3.21  ".content\\n# print(html)\\n\\n# json 타입으로 변환\\ndata = json.loads(html)\\nfor i in[[ data]]['boxOfficeResult']['daily"
+          2.67  '. It is backed up by this report from the NRC. (Go to http://www.wind-watch.org/docviewer[[.php]] and scroll down to find it'
+  L40:14669 +  act_top 2.23  rate 2.03e-03  mean +0.0101  std 0.087
+          3.51  ' is sound and every book written without launch last week. The mysterious Indus civilization people often have a moral smugness[[ that]] makes by travelling Indian Viagra Medicine'
+          3.08  ' trade with its strong[[ inverse]] earnings sensitivity to oil prices.'
+          2.61  ' fabric softener for an enhancing burst, and find your laundry routine transformed into a thrilling sensory experience.\\nWhether you prefer the[[ clean]] crispness of Fresh (combine'
+           2.6  'o- lites is complicated away the volatility of the fountain-head toxicant (e Results demonstrated a statistically significant advance in[[ the]] magnitude Contemporary, Periocular'
+  L40:7090 +  act_top 1.74  rate 1.92e-03  mean -0.000694  std 0.0703
+          3.04  ' D50 is about to be ditched in favour of an M1 or M1R for the sounds, and possibly[[ a]] DX7 II for the feel'
+          2.53  'ed to by extra content, a membership website, and so on\\n. Previously, you would certainly have to utilize various[[ platforms]] as well as devices to complete'
+          2.48  ' giver can choose which of the available stores to give money to -- say $5 to cover a drink at Jamba Juice[[ and]] $20 for home goods at'
+          2.38  ' not greedy I just want either a Korg Kronos X\\nOr Roland Integra-7\\nA Korg Monotron[[ would]] be fun.\\nIt would also'
+  L40:4037 +  act_top 0.847  rate 5.33e-03  mean -0.00845  std 0.0626
+          1.38  '|\\n|Croatia||Play-off winner||15 November 2011||31996, 2004,[[ ]]2008)(|\\n|C'
+          1.35  ' in their own affairs.\\nThis is an edited extract of Quarterly Essay 55, A Rightful Place: Race, Recognition[[ and]] a More Complete Commonwealth by Noel'
+          1.09  ' (May 17, 2012) - Facebook Advertising VS Google Advertising\\nBusiness Spectator (May 17,[[ ]]2012) - GM ad'
+          1.08  " A raise? A promotion? Have your pick once you've mastered C# and aced the certification exams. Get ready[[ with]] the Microsoft Certified Solutions Bundle-it"
+  L40:6213 +  act_top 1.75  rate 7.79e-03  mean -0.0106  std 0.149
+          2.26  '. As soon as my signature becomes credible as an adult I will have all licenses etc. Thank you all!\\n\\n‘Time[[ to]] bring us into the nation’'
+          2.04  ' 21 Continuing to draw every day, in a molskine sketchbook using a ...See photo »\\n\\n"San[[ Carlos]] Borromeo" Oil on'
+          1.98  ' yet effective[[,]] way to check tire tread.'
+          1.97  '2019:\\n” Raising[[ the]] Dead “\\nTime: '
+  L40:943 +  act_top 1.61  rate 1.37e-03  mean -0.0175  std 0.103
+          3.04  'Recapitulating endocrine cell clustering in culture promotes maturation of human stem-cell-derived β cells.Nat Cell Biol[[21]], 263-27'
+          2.51  "22.16879169.wrap [.............] Expanding pacakge... # OpenWrap v22.214[[.]]171.124 ['C:\\"
+          2.32  ' so the users stack up faster than a global had of work 79 vbytes might try. Increasingly useful for nef[[arious]]-size and moderate-size payments,'
+           2.1  ' et al (2006) In vitro stimulation of CD8 and CD4 T cells on dendritic cells weighted[[ down]] with a complex of cholesterol-bearing'
+  L40:14961 +  act_top 2.11  rate 1.00e-03  mean +0.00371  std 0.0689
+          3.17  ' to radiate heat from its surface. Air temperature is a key[[ factor]] in determining your risk of overhe'
+          2.66  ' comic is one that’s filled with hecklers, heartbreak, but also hope for society’s betterment as the key[[ to]] success can be found in laughter'
+          2.66  ' environmental effects[[ on]] awkwardly shaped object in L'
+          2.63  '影に際し、大量の桜の花びらを[[用]]意した。しかし、�'
+  L40:18736 +  act_top 2.46  rate 2.77e-03  mean +0.0191  std 0.0961
+          3.57  " connections and strengthens relationships. Cooking and eating together provide opportunities for conversation, laughter, and bonding. Whether it's a family[[ dinner]], a gathering of friends,"
+          3.39  'nie dumbass!\\n\\nWhether you’re set on n[[ailing]] David Gilmour’s huge'
+          3.29  "When is the right time to upgrade your beauty kit? We say now is the time. Whether you're looking to refresh[[ your]] kit or upgrade some tools,"
+          3.05  " photography, the company is known for its ability to capture the energy and excitement of the occasion. Whether it's a corporate[[ event]], a wedding, or a"
+  L40:21029 +  act_top 1.27  rate 2.54e-03  mean -0.00375  std 0.0738
+          1.84  ' that runs from September through June. The Playhouse produces between four and six plays, musicals, and cabarets[[ a]] year, as well as two'
+          1.69  ' dawn to do some of a superfluous page or (like the notebook) on.\\nJoseph were actually for diverse -[[ and]] underrated and gas that is produced'
+          1.67  ' in Hidden Object Crossword, a unique blend of two incredible styles of gameplay! Challenge yourself to find the different answers in[[ each]] tough level of this ridiculously fun'
+          1.66  ' shop in the middle of Prenzlauer Berg. This cute gem sells tons of unworn (!) glasses and sunglasses[[ variations]] for around 100€,'
+  L40:1733 +  act_top 1.76  rate 1.76e-03  mean +0.0103  std 0.08
+          2.74  ' on the carpet with 22 other traumatized youngsters, as if you are bit players in a "Dawn of the[[ CC]] Dead" movie. Moaning'
+          2.66  " one of those sources, long thought to be lost: William\\nShakespeare's epic drama The Tragedie of Fro[[do]] Baggins.\\n- For"
+          2.48  ' Girls competition. The stance is darkly amusing I must say – Yes, the real problem with our democracies has been[[ that]] our'
+          2.38  ' there in 1863. Q.When did McGill University invent you? A. Immediately after inventing the concept of being[[ completely]] awesome which then was transm'
