@@ -190,6 +190,8 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
 
 Their full setup (1,000 exact 128-token documents) would take ~4.3 days. 0.06 at block 40 (~540 windows) would take ~2.3 days.
 
+(These predictions were 2-2.8× optimistic for the lens actually fitted, which targets block 60 rather than 59; see "The exact R fit" below.)
+
 `runs/lensfit_mid.sh` now runs R with `--r-batch 64/48` and takes `R_WINDOWS` (windows spread evenly over `mixed_ids.bin`). The S-lens exact path (~190 ms per direction after its f16 change, primal recomputed every pass, no position trimming) is now the slower lens and could get the same treatment.
 - **The S monsters under true derivatives** (`runs/lens_diag/klens_monsters.sh`, 8 probes per window, the top-10 S windows and their neighbours, windows 0-99 as controls).
   - The K-lens is as extreme on 6 of the 10: window 1081 at 39-413× the median, 3839 at 219-765×, 3773 at 195-476×, 45 at 63-404×, 581 at 57-94×, 1836 at 23-47×. Under the S rules they are 38-430×.
@@ -224,6 +226,36 @@ On the fork's `j-lens` branch, all 2026-09-27/28:
   - base-model-welfare `148856b` and `0977736`: fit scripts, `jlns_merge.py`, the chain.
 
 Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJPs against a reference dump), a "dt rmsinv self-check" at the start of each R-lens fit (max relative error 1.5e-7 in `fit_rlens_rollout.log`), and `jlens-fattn-test` (flash attention). The homeostasis sessions added to the same graph code: `jlens_build_forward_steer` (a learnable vector after one block, 10-14), the per-position steering slot (10-15), the chunked forward with explicit attention and the backward sweep for the exact value lens (`jlens-value.cpp`, `jlens_build_upper_chunk`, `jlens_build_chunk_forward`, 10-17), branch gradients through all 61 blocks in chained groups (10-17), block outputs from the upper chunk (`l_out`, for homeo-score, 10-19) and per-layer linear probes accumulated inside the forward graph (`lin_w`, 10-21).
+
+## The exact R fit (2026-11-13 to 11-15)
+
+**The run** (`runs/rlens_exact.sh`, i.e. `ONLY=r R_WINDOWS=460 runs/lensfit_mid.sh`):
+- 460 windows spread evenly over `data/mixed_ids.bin` (stride 1,024), exact basis probing (6,144 backward directions per window), target block 60 (the last block, as neuron-lens), both sites (block outputs and MLP inputs).
+- GPU0 at B=64, 125 ms per direction; GPU1 at B=48, 134 ms. It ran 2026-11-13 10:03 to 11-15 17:46 (55.7 h) with no failed attempts.
+- Output: `lensfit/rlens_mid_basis.jlns` and `.mid.jlns` (51,060 positions each), their `.splithalf.json`, and `rlens_mid_basis.read_agreement.txt` (the halves are deleted after merging). The lens server came back on GPU1, still serving `rlens_rollout_mixed_v2cv.jlns`.
+
+**Split-half** (block outputs; the MLP-input site is within 0.01 everywhere), measured vs the noise budget's prediction for 230 windows per half:
+
+| block | 0 | 5 | 20 | 30 | 35 | 40 | 45 | 50 | 55 |
+|---|---|---|---|---|---|---|---|---|---|
+| measured | 0.32 | 0.38 | 0.36 | 0.26 | 0.19 | **0.16** | 0.105 | **0.062** | 0.041 |
+| predicted | | ~0.14 | ~0.135 | 0.093 | | 0.065 | | 0.030 | |
+
+- **Neuron-lens's 0.06 is reached only from block 50.** The implied window spread s_w/‖J‖ (split-half × √115) is 4.1 at block 5, 3.9 at 20, 2.7 at 30, 1.7 at 40, 0.66 at 50 and 0.44 at 55: 2.1-2.8× what the budget assumed.
+- **Likely cause, not checked:** the budget took its window spread from target-59 window norms (`runs/lens_diag/window_norms_R.*`, made for the v2 fit), while this fit targets block 60. The last block probably adds window-to-window variation. The v2 match of the budget did not test the window term, since v2's noise was almost all probe sampling. The target-60 window norms (`--window-norms`, one random probe per window) would settle it in about half an hour.
+- At this spread, 0.06 at block 40 would need ~3,300 exact windows, ~14 days on both GPUs.
+
+**Read agreement** (halves, top-1 / top-10), against the served v2cv lens:
+
+| | block 5 | 10 | 20 | 30 | 40 | 43 | 50 | 55 |
+|---|---|---|---|---|---|---|---|---|
+| exact fit | 0.50 / 0.66 | 0.62 / 0.71 | 0.55 / 0.61 | 0.65 / 0.71 | **0.68 / 0.76** | 0.79 / 0.83 | **0.91 / 0.93** | 0.94 / 0.95 |
+| v2 with control variate | 0.12-0.22 | | 0.12-0.22 | 0.23 | 0.21 | 0.34 | 0.64-0.73 | 0.64-0.73 |
+
+- **It is far more reliable than the served lens at every block:** 3× at block 40, and in neuron-lens's range (0.89-0.99) at blocks 50-55.
+- The v2 calibration from split-half to agreement does not carry over: 0.79 at split-half 0.12 here (block 43), against 0.90 at 0.13 for v2 at block 58. Agreement depends on the block, not only on the split-half.
+- Its reads agree with the logit lens as often as v2cv's: ~0.5 at blocks 50-55, 0.02-0.03 at block 40.
+- Not served yet; swapping it in is the user's decision (`JLENS=lensfit/rlens_mid_basis.jlns`). Its layer 60 is the identity, so the readout there is the logit lens.
 
 ## How it is served and used
 
