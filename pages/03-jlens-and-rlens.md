@@ -190,7 +190,7 @@ The test is neuron-lens's lens validation (`homeo/lens_read_agreement.py`). For 
 
 Their full setup (1,000 exact 128-token documents) would take ~4.3 days. 0.06 at block 40 (~540 windows) would take ~2.3 days.
 
-(These predictions were 2-2.8× optimistic for the lens actually fitted, which targets block 60 rather than 59; see "The exact R fit" below.)
+(The exact fit's first split-half came out 2-2.8× above these predictions, but that split was confounded with position in the rollouts; random-position halves land ~1.2× above them. See "The exact R fit" below.)
 
 `runs/lensfit_mid.sh` now runs R with `--r-batch 64/48` and takes `R_WINDOWS` (windows spread evenly over `mixed_ids.bin`). The S-lens exact path (~190 ms per direction after its f16 change, primal recomputed every pass, no position trimming) is now the slower lens and could get the same treatment.
 - **The S monsters under true derivatives** (`runs/lens_diag/klens_monsters.sh`, 8 probes per window, the top-10 S windows and their neighbours, windows 0-99 as controls).
@@ -242,8 +242,7 @@ Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJP
 | predicted | | ~0.14 | ~0.135 | 0.093 | | 0.065 | | 0.030 | |
 
 - **Neuron-lens's 0.06 is reached only from block 50.** The implied window spread s_w/‖J‖ (split-half × √115) is 4.1 at block 5, 3.9 at 20, 2.7 at 30, 1.7 at 40, 0.66 at 50 and 0.44 at 55: 2.1-2.8× what the budget assumed.
-- **Likely cause, not checked:** the budget took its window spread from target-59 window norms (`runs/lens_diag/window_norms_R.*`, made for the v2 fit), while this fit targets block 60. The last block probably adds window-to-window variation. The v2 match of the budget did not test the window term, since v2's noise was almost all probe sampling. The target-60 window norms (`--window-norms`, one random probe per window) would settle it in about half an hour.
-- At this spread, 0.06 at block 40 would need ~3,300 exact windows, ~14 days on both GPUs.
+- **The cause (found 11-17, see the extension below):** the halves were not a random split. `mixed_ids.bin` begins with the 192 FineWeb-seeded rollouts at exactly 2,048 tokens each (`rollout_ids.bin` minus its last token, then the 111,282 multilingual tokens). At stride 1,024 every even window (shard 0) is a rollout's first 128 tokens, with no context before it, and every odd window (shard 1) starts at its token 1,024. So the split-half measured sampling noise plus the real difference between document openings and mid-document text. (The guess at the time, that target 60 instead of 59 widens the spread, accounts for at most ~1.2×.)
 
 **Read agreement** (halves, top-1 / top-10), against the served v2cv lens:
 
@@ -256,6 +255,26 @@ Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJP
 - The v2 calibration from split-half to agreement does not carry over: 0.79 at split-half 0.12 here (block 43), against 0.90 at 0.13 for v2 at block 58. Agreement depends on the block, not only on the split-half.
 - Its reads agree with the logit lens as often as v2cv's: ~0.5 at blocks 50-55, 0.02-0.03 at block 40.
 - Not served yet; swapping it in is the user's decision (`JLENS=lensfit/rlens_mid_basis.jlns`). Its layer 60 is the identity, so the readout there is the logit lens.
+
+**The extension (2026-11-16 18:21 to 11-17 11:53)** (`runs/rlens_extend.sh`, until the user's noon deadline):
+- 148 new windows halfway between the old ones: a copy of `mixed_ids.bin` shifted by 512 tokens (`lensfit/mixed_ids_off512.bin`), stride 3,072, up to 164 windows. Each shard stopped after its last checkpoint before the deadline (76 and 72 windows).
+- In the rollout part, shard 0's windows start at token 512 of a rollout and shard 1's at token 1,536. Neither half holds an opening.
+- Outputs: `lensfit/rlens_ext{,.mid}.jlns` (the new windows only), `rlens_mid_basis_ext{,.mid}.jlns` (old + new, 608 windows, 67,488 positions), the split-half JSONs (`rlens_ext*`, `rlens_old_vs_ext*`) and both read-agreement texts.
+
+| block | 5 | 20 | 30 | 40 | 45 | 50 | 55 |
+|---|---|---|---|---|---|---|---|
+| split-half, new halves (74 + 74 windows) | 0.31 | 0.28 | 0.21 | 0.144 | 0.105 | 0.062 | 0.038 |
+| split-half, old halves (230 + 230, openings vs midpoints) | 0.38 | 0.36 | 0.26 | 0.161 | 0.105 | 0.062 | 0.041 |
+| old fit vs new fit (460 vs 148) | 0.25 | 0.20 | 0.14 | 0.085 | 0.056 | 0.034 | 0.022 |
+| read agreement top-1, new halves | 0.67 | 0.59 | 0.72 | 0.69 | | 0.90 | 0.93 |
+| read agreement top-1, old halves | 0.50 | 0.55 | 0.65 | 0.68 | | 0.91 | 0.94 |
+| read agreement top-1, old fit vs new fit | 0.69 | 0.67 | 0.80 | **0.85** | | **0.95** | **0.97** |
+
+- **The new halves, with a third of the windows, are as consistent as the old halves.** Their per-window spread (split-half × √(74/2)) is 0.88 at block 40, 1.7 at block 20 and 0.38 at block 50, 1.2× the noise budget's target-59 figures (0.70, 1.4-1.5, 0.32). So the budget was about right, and the old split-half was inflated by the openings-vs-midpoints split.
+- **The two fits disagree less than their halves' noise allows** (0.085 at block 40 against 0.107 if both split-halves were pure noise), which also says the split-halves carry systematic between-half differences.
+- **Reliability of the combined lens:** two fits on disjoint windows agree on 85% of block-40 write labels and 95-97% at blocks 50-55. That is neuron-lens's range (0.89-0.99) from about block 43; the 608-window merge should be at least that reliable. Blocks 5-30: 0.67-0.80.
+- **A bias to know about:** 192 of the 608 windows (32%) are rollout openings (no prior context), against about 5% of the corpus. The old 460-window file is 42% openings. Neuron-lens fits only on document openings (each DCLM document's first 128 tokens), so this leans toward their convention. For the loom's deep-context positions a lens of mid-document windows would represent the text better; `rlens_ext` is that lens, from fewer windows.
+- **For later fits:** use a window stride that does not divide 2,048, or shift the start, so the windows fall at all depths in the rollouts and the even/odd split stays random.
 
 ## How it is served and used
 
