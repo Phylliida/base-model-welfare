@@ -94,6 +94,37 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - L60:6956 + reads Chinese function characters (在, 和, 。), matching its Chinese-prose firings.
 - L51:6232 and L55:20795, the strongest pushback writers, read and write mostly fragments, as expected for null-space writers.
 
+## Why token lenses miss the regulation (2026-12-01)
+
+**The test** (`runs/lens_blindspot/`).
+- Neurons: the 9 writers above, plus one control per writer layer: the neuron with the closest write size among those with null_share below the layer median (all 0.006-0.017).
+- Each write as it reaches the residual (median post_ffw scale × γ_post ⊙ W_down[:, n]) is added after its block at every position of 8 rollout windows, at 1× and 4× the pole's act_top, both poles, plus its exact first-order effect.
+- The change in the next-token log-probs is split, p-weighted over the whole vocabulary, into a temperature component (z − E_p z), the R-lens read of the write as a token shift, and the rest.
+
+**A measurement trap first.** llama.cpp rounds matmul inputs to 8 bits. Any added vector, however small, flips some roundings, which gives a KL floor of about 2.4e-3 (CPU build: a write at 0.01× act_top after block 29 gives KL 2.38e-3, at 1× 2.75e-3).
+- Natural-size single-neuron effects lie below that floor. The first run (`steer_writers.py`) was stopped after 3 neurons.
+- `homeo/neuronlens/torch_glm.py` is a float32 PyTorch forward of the dequantized GGUF weights (CPU, ~130 GB, `jvp_head` for exact first-order effects). It matches llama.cpp to KL 2.7e-3 (98.2% top-1 agreement), the size of llama.cpp's own jitter. Its results scale as dose² (KL 8.7e-5 at 1×, 1.3e-3 at 4×), and the first-order effects equal the exact ones (ratio 0.92-1.11).
+- **Any small-perturbation measurement through llama.cpp's quantized kernels needs this forward.**
+
+**Results** (`runs/lens_blindspot/torch_results.json`):
+
+| block | 29 | 30 | 35 | 37 | 39 | 51 | 54 | 55 | 60 |
+|---|---|---|---|---|---|---|---|---|---|
+| output effect per unit write², control ÷ writer | 26× | 9.5× | 20× | 11× | 12× | 27× | 14× | 38× | 11× |
+| write norm reaching the output (R-lens ‖J_L w‖/‖w‖), writer | 0.14 | 0.41 | 0.15 | 0.16 | 0.26 | 0.23 | 0.17 | 0.18 | 1 |
+| same, control | 0.62 | 0.78 | 0.60 | 0.61 | 0.69 | 1.08 | 1.06 | 1.06 | 1 |
+
+- Random directions: 0.64-0.69 at blocks 29-39, 1.07-1.10 at 51-55.
+- **The writers are output-silent.** Later layers attenuate their writes 3-6× on average (the R-lens Jacobian), consistent with their 10-38× smaller causal KL (KL ∝ amplitude²: √(10-38) = 3-6). Ordinary writes pass through. Absorbing a regulated direction is the pushback, seen at first order.
+- **Temperature appears only at the last block.** At block 60, where a write goes straight into the final norm, the writer's effect is temperature-shaped (R² 0.61-0.69) and the control's is a token shift (lens R² 0.99, temperature 0.07-0.10). In blocks 29-55 the writers' small residual effects look like the controls': temperature R² ~0.2, lens ~0.15, both ~0.4.
+- **Token lenses explain little of any mid-block neuron's effect.** The R-lens read accounts for ~15% of the p-weighted log-prob change at blocks 29-51 (0.3 at 54-55), for writers and controls alike.
+
+**The critique, sharpened.**
+- At mid depth these directions are not read wrongly by token lenses because they act as a temperature knob; they barely act on the next token at all.
+- The R-lens Jacobian holds the decisive fact, that the network suppresses them. The standard readout renormalizes the transported vector before reading tokens, which discards it. The resulting labels describe a 15-25% residue that is half null space.
+- **Fix:** report each direction's transmission ‖J_L u‖/‖u‖ next to its token labels (and a gain readout for the last blocks). A transmission of 0.15 says "suppressed downstream; the labels are leakage".
+- In the user's framing: a context-conditioned prediction of the whole logit vector would capture every one-step channel. Context-averaged token readouts cannot, and none of these captures closed-loop effects through sampled tokens.
+
 ## Not done yet
 
 - Stage 1 weight reads at scale.
