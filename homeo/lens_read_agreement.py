@@ -3,7 +3,8 @@
 for random MLP neurons, the top tokens of their S read (input side) / R write read (output side) from each half.
 
 S read  (block L neuron): c . K (e_v - e_mean), c = unit(gate_row * g_mid) + unit(up_row * g_mid); K = S-lens at block
-        L-1's output (approximating their MLP-input site, which we have not fitted yet)
+        L-1's output (approximating their MLP-input site), or with
+        --s-halves on .mid.jlns fits the S-lens at block L's MLP input (their site)
 R write (block L neuron): W_U . rms_norm(J_L w, g_final), w = W_down[:, n] * g_post_ffw; J_L = R-lens at block L's output
 Each half normalized by its own position count; scale does not matter for either read. Baselines: the same reads
 with the lens replaced by the identity (embedding read / logit lens).
@@ -65,16 +66,19 @@ def s_reads(c, K):  # c [n, d] covectors at block L-1's output, K [d_layer, d_em
     return (cs.half() @ emb_c.T).float()
 
 
-def s_lens(which):
-    p0, p1 = ROOT + 'lensfit/keep.slens_rollout_mixed.s0of2.jlns', ROOT + 'lensfit/keep.slens_rollout_mixed.s1of2.jlns'
+def s_lens(halves=None):
+    p0, p1 = halves or (ROOT + 'lensfit/keep.slens_rollout_mixed.s0of2.jlns', ROOT + 'lensfit/keep.slens_rollout_mixed.s1of2.jlns')
     n0, n1 = hdr(p0)[5], hdr(p1)[5]
     a, b = mm(p0), mm(p1)
     return lambda l: (torch.from_numpy(a[l].T.copy()) / n0, torch.from_numpy(b[l].T.copy()) / n1)
 
 
-def run_s(layers, n=256):
-    get = s_lens('s')
-    print('== S read (input side), tonight S-lens, even vs odd windows; top-1 agreement / top-10 overlap')
+def run_s(layers, n=256, halves=None):
+    # MLP-input fits (.mid.jlns) read block L's own MLP input; block-output fits read block L-1's output
+    mid = bool(halves) and all(h.endswith('.mid.jlns') for h in halves)
+    get = s_lens(halves)
+    title = f'{halves[0].split("/")[-1]} vs {halves[1].split("/")[-1]}' if halves else '2026-11-11 S-lens, even vs odd windows'
+    print(f'== S read (input side), {title}{" (MLP-input site)" if mid else ""}; top-1 agreement / top-10 overlap')
     for L in layers:
         up = W(f'blk.{L}.ffn_up.weight')               # [2 f, d]
         g = W(f'blk.{L}.ffn_norm.weight')
@@ -83,7 +87,7 @@ def run_s(layers, n=256):
         a = up[sel] * g
         b = up[f + sel] * g
         c = a / a.norm(dim=1, keepdim=True) + b / b.norm(dim=1, keepdim=True)
-        KA, KB = get(L - 1)
+        KA, KB = get(L if mid else L - 1)
         sA, sB, sI = s_reads(c, KA), s_reads(c, KB), s_reads(c, None)
         h = agree(sA, sB); iA = agree(sA, sI); iB = agree(sB, sI)
         print(f'  block {L:2d}: halves {h[0]:.2f} / {h[1]:.2f}   vs identity read: even {iA[0]:.2f} / {iA[1]:.2f}, odd {iB[0]:.2f} / {iB[1]:.2f}', flush=True)
@@ -143,8 +147,9 @@ def run_r(layers, n=256, halves=None, use_cv=False):
         del down
 
 
-# usage: lens_read_agreement.py [s] [r] [--r-halves A.jlns B.jlns] [--cv]
-#   s: the 2026-11-11 S-lens halves, r: the old R-lens's two fits (paths above), --r-halves: any two R-lens fits
+# usage: lens_read_agreement.py [s] [r] [--r-halves A.jlns B.jlns] [--s-halves A.jlns B.jlns] [--cv]
+#   s: the 2026-11-11 S-lens halves, r: the old R-lens's two fits (paths above), --r-halves: any two R-lens fits,
+#   --s-halves: any two S-lens fits (both .mid.jlns: the MLP-input site, block L's own input)
 #   --cv: R reads with the identity control variate (J - J_target + I)
 # Caveat for 'r': the old jlens-fit seeded its probe stream once per run, so the continuation (windows 2000+) reused
 # the first run's probe vectors and the two "fits" share noise; their agreement is inflated. Use independent shards.
@@ -155,6 +160,9 @@ if __name__ == '__main__':
         run_s((1, 2, 4, 8, 12, 16, 24, 40))
     if 'r' in sys.argv[1:]:
         run_r((5, 10, 20, 30, 40, 43, 50, 55), use_cv='--cv' in sys.argv)
+    if '--s-halves' in sys.argv:
+        i = sys.argv.index('--s-halves')
+        run_s((1, 2, 4, 8, 12, 16, 24, 30, 40, 50, 55), halves=(sys.argv[i + 1], sys.argv[i + 2]))
     if '--r-halves' in sys.argv:
         i = sys.argv.index('--r-halves')
         run_r((5, 10, 20, 30, 40, 43, 50, 55), halves=(sys.argv[i + 1], sys.argv[i + 2]), use_cv='--cv' in sys.argv)
