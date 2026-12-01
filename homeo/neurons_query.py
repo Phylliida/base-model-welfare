@@ -113,7 +113,7 @@ def stats(st, lay, j, pole):
     mean = sums[j] / n
     std = np.sqrt(max(sqs[j] / n - mean ** 2, 0))
     vals = tv[pole, j][np.isfinite(tv[pole, j])]
-    act_top = max(float(np.median(vals[:24])), 0.0) if len(vals) else 0.0
+    act_top = max(float(tv[pole, j][12]), 0.0)  # theirs: torch.median of the -inf padded top 24 = the 13th largest
     thr = act_top / 4
     c = cnt[pole, :, j]  # counts of sign(pole) * act per bin; bin b holds [EDGES[b-1], EDGES[b])
     b = int(np.searchsorted(EDGES, thr, side='right'))  # thr lies in bin b
