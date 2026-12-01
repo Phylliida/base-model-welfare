@@ -62,6 +62,38 @@ The run:
 
 **Reading.** The picture fits the earlier result that what the model's writing pushes back on is text structure: repetition, quality, segment boundaries.
 
+## The regulation lives in the unembedding's null space (2026-11-30)
+
+**Stage 1 reads** (`homeo/neuronlens/reads.py`, a port of their `08_reads.py`; tables in `neuronlens/catalog/glm-4-32b-base-32k/neurons/reads/`) were run for the writer neurons' blocks with the exact 608-window R-lens. One column stood out: `null_share`, the share of a write's squared norm in the bottom 1% (61 of 6,144) of the right-singular directions of W_U diag(γ_final). Those directions barely move any logit; Stolfo et al. 2024's entropy neurons write there.
+
+| | null_share |
+|---|---|
+| random directions | 0.0099 (= 61/6144) |
+| all neurons, layer medians (blocks 29-60) | 0.009-0.018 (99th percentile 0.05-0.34) |
+| the 1% of neurons with the largest act_top | 0.011-0.045 |
+| **the regulated directions themselves** (183) | **median 0.25** (pushback 0.33, amplify 0.22; 73% above 0.2) |
+| **their best-aligned writer neurons** | **0.78-0.94**, the most extreme in their layers (top 0.00-0.07%) |
+
+The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4817 0.92, L37:2791 0.91, L30:19426 0.89, L39:16928 0.86, L60:6956 0.78. Size does not explain it, since the largest neurons are ordinary.
+
+**Reading.**
+- The model's self-regulation acts substantially in a subspace that changes almost no token's logit directly. Writing a large component there mainly changes the final norm's RMS, which scales all logits together, so it adjusts confidence or entropy rather than which token comes next.
+- That fits the earlier results: the pushback targets text structure (repetition, word salad, segment boundaries), and the regulated directions were only 1.02× as J-lens-readable as random ones ([closed-loop regulation](06-closed-loop-regulation.md)). A direction in the W_U null space is hard to read through any lens built on W_U.
+- It matches the carve-out in Vogel's "Words all the way down" (sub-linguistic objects "like representations of entropy, if only for linguistic bookkeeping") and the low-J-share neurons of Shone and Dunlap's "Returning to the neuron basis" (2026).
+
+**Caveats.**
+- How the regulated directions were found may favour this subspace: directions that perturb the output little can persist and be pushed back on later. The same subspace also hosts the massive-activation and attention-sink machinery. Whether the pushback is about confidence, about that machinery, or both is open.
+- The lobe signs default to +1 until stage 5 provides `neg_lobe`, so the `read_*` lists of negative-lobe poles may change. `null_share` and the `write_*` lists do not depend on lobe signs.
+
+**What the labels say** (write_R and read_R, block-60 target):
+- L30:19426 + writes line ends (⏎, .⏎, ...⏎).
+- L54:14643 + writes line ends (．, ...⏎, '⏎).
+- L35:9267 + reads elided text ([…], [...]).
+- L39:16928 + reads exclamatory line ends (?⏎, !⏎, !!⏎).
+- L37:2791 − reads document-section headers (Overview, Definition, Proposal, Contents).
+- L60:6956 + reads Chinese function characters (在, 和, 。), matching its Chinese-prose firings.
+- L51:6232 and L55:20795, the strongest pushback writers, read and write mostly fragments, as expected for null-space writers.
+
 ## Not done yet
 
 - Stage 1 weight reads at scale.
