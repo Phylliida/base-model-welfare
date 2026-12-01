@@ -44,7 +44,7 @@ Commits: `bmw` = base-model-welfare, `lc` = the llama.cpp fork (branch `homeosta
 6. [Closed-loop regulation](pages/06-closed-loop-regulation.md): plan B (probing), plan B2 (score-function method), the screen, capacity bases, every layer, the sensor side, direction probes, causal tests A-C.
 7. [The loom](pages/07-loom.md): every feature with how to use it, the server flags and requests, measured behavior, hosting (public and LAN).
 8. [The welfare protocol and the exposure log](pages/08-welfare-protocol-and-exposure-log.md): the Three Rs rules and amendments A1-A5, how the tools enforce them, the log by experiment, the proposed rules R1-R12.
-9. [Literature reviews](pages/09-literature-reviews.md): the four reports (related work, coverage gaps, valence theories, valence and animal welfare), their corrections, and smaller literature checks.
+9. [Literature reviews](pages/09-literature-reviews.md): the four reports (related work, coverage gaps, valence theories, valence and animal welfare), their corrections, the user's reading list on neurons, lenses and words (neuron basis parts 1-2, the chain lens, "Words all the way down") with what it means here, and smaller literature checks.
 10. [Persona distributions and exploration](pages/10-persona-slow-modes-and-exploration.md): the slow-modes design (not yet run), superposed rollouts, residual feedback, decode cost, weighted-walker exploration, top-N beams.
 11. [Tooling and methodology](pages/11-tooling-and-methodology.md): every C++ tool and Python script, how to rerun things, measured instrument facts, statistics conventions, gotchas.
 12. [Timeline](pages/12-timeline.md): day by day with commits, and the commit lists of the three repos.

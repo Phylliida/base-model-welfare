@@ -72,6 +72,46 @@ Still unclaimed after a well-searched negative: forecasting a model's own future
 - **Corrections it made:** valence-call speaker attributions in the notes (Aster asked the sampler question; Antra answered "necessary suffering"); the Three Rs provenance (the user's own section plus Russell & Burch).
 - Open: is "the individual" the weights or each context? The Dung 2025 book was not read (check before claiming novelty).
 
+## 5. Reading from the user: neurons, lenses and words (2026-11-30)
+
+Four pieces the user sent; full text downloaded and read (`scratchpad/web_*`; figures not seen).
+
+**Shone and Dunlap, "Returning to the Neuron Basis for Interpretability", Part 1: Answering Three Objections** (Anthropic alignment blog, 2026-11-23; Llama-3.1-8B-Instruct, Qwen3-8B/14B, OLMo-3-32B).
+- A SwiGLU neuron is "a context-gated steering vector", read through its write vector w with the J-lens (Gurnee et al. 2026). Each sign counts only where it occurs with the gate open (g·x > 0).
+- J-share is the part of w that the best non-negative mix of at most 25 token directions explains, against 2,048 random directions per layer. 19-29% of neurons are high, 56-81% middle, 1-21% low. A blind judge relates readouts to top passages 73% / 31% / 19% of the time (controls 4-6%). Low-J-share neurons write into later attention queries.
+- Neurons that add two unrelated concepts with one sign are rare (≤0.4-1.1%). Polysemanticity is mostly on the input side.
+- An approximately fixed write basis across layers: the token-averaged linearized MLP map leaves few directions "strongly shrunk" (singular value of I + M below 0.1; median 0-1 per middle layer), mostly code, register and formatting markers.
+- Facts are recalled through several interpretable paths.
+
+**Part 2: Using Neurons for Safety Applications.**
+- Neurons as zero-shot detectors: AxBench AUROC 0.90 vs SAE 0.89 and trained probe 0.97.
+- Steering: 20.8% vs trained vectors 21.4%.
+- An auditing game: auditors find hidden behaviours 40% / 61% / 75% of the time without and with readouts.
+- Unlearning looks like a backdoor: restoring a few dozen of ~460k neurons brings back about half of the "unlearned" answers.
+- Key limitation: selection never checks harmless text on the same topic (WMDP-cyber vs news: neuron probes 0.49 vs 0.95 for trained probes). The detectors find topic, not intent.
+
+**vgel and Raymond Douglas, "The Chain Lens [interim]"** (LessWrong, 2026-11-11).
+- Multi-token lens readouts: transport the state with the J-lens, then run the model's own multi-token-prediction head with contrastive decoding against an averaged hidden state (the biggest single gain).
+- WorkspaceBench macro 0.49 vs J-lens 0.37 and oracle lens 0.66. Strong on arithmetic and chain intermediates. Hallucination grows with chain length.
+- A neuron lens on Qwen3.6-27B, validated by round-trip (the readout must fire the neuron above its 99.8th-percentile activation) and by steering (the judge picks the right steered response 57% of the time, chance 25%).
+- It needs an MTP head; GLM-4-32B-0414 has none (613 tensors = 3 + 61 × 10).
+
+**Theia Vogel, "Words All the Way Down"** (vgel.me notebook, 2026-11-12). An essay.
+- Residual-width vectors are "substantially made of words", which is why lenses, probes, steering, neurons, SAEs and oracles all "snap together".
+- The burden of proof is shifting to the "alien-maximizer-of-the-gaps" camp.
+- Her caveats: sub-linguistic objects must exist, "like representations of entropy, if only for linguistic bookkeeping", and there may be a streetlight effect.
+
+**What it means for this project (Claude's reading).**
+- **Content vs control.** The readings make a good case that *content* (what the text is about, what comes next) is legible in the vocabulary basis. Our finding that the regulated directions and their writer neurons sit in W_U's null space ([page 14](14-neurons-and-regulated-directions.md)) points at a second layer: *control* (confidence, when to stop, whether the text is degenerate), written where every W_U-based tool is blind by construction. Vogel's "bookkeeping" carve-out and Shone and Dunlap's low-J-share, query-writing neurons are that layer. How big and important it is stays open. For welfare questions it may be the layer that matters, since anything state-like (set points, regulation) would show up as control, not content.
+- **Readability is real but partial.** Even in their census most neurons are only "middle" readable (31% judge agreement). And the method can't speak to the neurons its lens can't read; ours would score near zero J-share yet drive the closed-loop dynamics.
+- **Topic vs state.** Part 2's limitation (detectors find topic, not intent) is the same confound as content vs state in the welfare work. A lens- or neuron-based "distress" signal would likely fire on distress-themed text whatever the model's state, so it needs controls that separate the two.
+- **Worth adopting:**
+  - the strongly-shrunk directions of I + M as a static counterpart of the dynamically measured regulated directions (do they coincide?);
+  - J-share and query alignment as catalog columns;
+  - chain-lens round-trip validation of our neuron labels;
+  - the gate-open sign rule, to compare with neuron-lens's `neg_lobe`.
+- **Naming:** Part 1 cites a separate "R-lens: Making J-lens More Faithful on Early Layers" (Blank, Bhatia, Nanda 2026). It is not yet checked against neuron-lens's R-lens, which we use.
+
 ## Smaller literature checks
 
 - **Causal interpretation of directions** (2026-10-20, [regulation](06-closed-loop-regulation.md)): Gur-Arieh et al. 2025 (2501.08319), Arad, Mueller & Belinkov 2025 (2505.20063), SAEScientist-Bench 2026 (2609.09113), Paulo et al. ICML 2025 (2410.13928, delphi), Ferrando et al. CVPR 2026 (2603.22593), Geiger et al. (2303.02536, DAS), Grant et al. ICLR 2026 (2511.04638); less suited: Patchscopes, Activation Oracles, AxBench.
