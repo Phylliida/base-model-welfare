@@ -29,6 +29,8 @@ def main():
     m = read_meta(src)
     if m['kind'] not in (0, 1):
         sys.exit(f'{src}: kind {m["kind"]}; the control variate is for R/J-lens (output-side probe) fits')
+    if m['site'] != 0:
+        sys.exit(f'{src}: an MLP-input (.mid) fit; its last block is not the sampled identity, so the control variate does not apply')
     ne, nl, pos, T = m['ne'], m['nl'], m['n_pos'], m['target']
     D = ne * ne
     a = np.memmap(src, dtype=np.float32, mode='r', offset=32, shape=(nl, D))

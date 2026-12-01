@@ -46,6 +46,12 @@ def main():
     b = np.memmap(args[1], dtype=np.float32, mode='r', offset=32, shape=(nl, ne * ne))
     sh = []
     if use_cv:
+        for p in args:  # the target block is the sampled identity only at the block-output site
+            with open(p, 'rb') as f:
+                f.seek(32 + nl * ne * ne * 4)
+                t = f.read()
+            if len(t) >= 44 and struct.unpack('<i', t[40:44])[0] != 0:
+                sys.exit(f'{p}: an MLP-input (.mid) fit; --cv does not apply')
         ta = max(l for l in range(nl) if np.any(a[l, :4]))
         tb = max(l for l in range(nl) if np.any(b[l, :4]))
         eye = np.zeros(ne * ne); eye[::ne + 1] = 1.0

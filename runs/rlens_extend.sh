@@ -86,12 +86,12 @@ for s in 0 1; do [ -f "$L/rlens_ext.s${s}of2.jlns" ] && [ -f "$L/rlens_ext.s${s}
 ok=1
 for site in "" ".mid"; do
   python3 "$H/jlns_merge.py" "$L/rlens_ext$site.jlns" "$L/rlens_ext.s0of2$site.jlns" "$L/rlens_ext.s1of2$site.jlns" || ok=0
-  python3 "$H/jlns_splithalf.py" "$L/rlens_ext.s0of2$site.jlns" "$L/rlens_ext.s1of2$site.jlns" --json "$L/rlens_ext$site.splithalf.json"
-  python3 "$H/jlns_splithalf.py" "$L/rlens_mid_basis$site.jlns" "$L/rlens_ext$site.jlns" --json "$L/rlens_old_vs_ext$site.splithalf.json"
+  python3 "$H/jlns_splithalf.py" "$L/rlens_ext.s0of2$site.jlns" "$L/rlens_ext.s1of2$site.jlns" --json "$L/rlens_ext$site.splithalf.json" || ok=0
+  python3 "$H/jlns_splithalf.py" "$L/rlens_mid_basis$site.jlns" "$L/rlens_ext$site.jlns" --json "$L/rlens_old_vs_ext$site.splithalf.json" || ok=0
 done
-python3 "$H/lens_read_agreement.py" --r-halves "$L/rlens_mid_basis.jlns" "$L/rlens_ext.jlns" > "$L/rlens_old_vs_ext.read_agreement.txt" 2>&1
-python3 "$H/lens_read_agreement.py" --r-halves "$L/rlens_ext.s0of2.jlns" "$L/rlens_ext.s1of2.jlns" > "$L/rlens_ext.read_agreement.txt" 2>&1
-[ "$ok" = 1 ] || { log "a merge failed; the shards are kept"; exit 1; }
+python3 "$H/lens_read_agreement.py" --r-halves "$L/rlens_mid_basis.jlns" "$L/rlens_ext.jlns" > "$L/rlens_old_vs_ext.read_agreement.txt" 2>&1 || ok=0
+python3 "$H/lens_read_agreement.py" --r-halves "$L/rlens_ext.s0of2.jlns" "$L/rlens_ext.s1of2.jlns" > "$L/rlens_ext.read_agreement.txt" 2>&1 || ok=0
+[ "$ok" = 1 ] || { log "a merge or an analysis failed; the shards are kept"; exit 1; }
 # the new halves go once their merge exists (rlens_ext keeps the new windows apart from the old for later comparisons)
 rm "$L"/rlens_ext.s0of2.jlns "$L"/rlens_ext.s1of2.jlns "$L"/rlens_ext.s0of2.mid.jlns "$L"/rlens_ext.s1of2.mid.jlns
 for site in "" ".mid"; do

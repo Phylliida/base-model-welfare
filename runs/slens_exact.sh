@@ -5,10 +5,11 @@
 # E|K_w|^2 from 17-109x the median^2 to 1.4-2.1x), shuffled (lensfit/slens_windows.txt), so any prefix is a uniform
 # sample over rollout depths and the even/odd shards are random halves. Exact basis probing (6,144 tangent directions
 # per window), --dim-batch 64: GPU0 ~16.3 min per window, GPU1 ~18.4 (the display), ~165 windows a day on both.
-# Open-ended: it runs until lensfit/slens_exact.deadline (a `date -d` string, re-read every 20 s; write it at any
-# time) or the last window. Each shard stops right after its last checkpoint before the deadline (checkpoints every
+# Open-ended: it runs until lensfit/slens_exact.deadline (an absolute time such as "2026-12-02 12:00", re-read every
+# 20 s, so a relative string like "+8 hours" would never arrive; write it at any time) or the last window. Each shard stops right after its last checkpoint before the deadline (checkpoints every
 # SAVE_EVERY windows, default 2), and is killed at the deadline at the latest. Then, CPU only: merge each site into
-# lensfit/slens_exact{,.mid}.jlns, split-half JSONs, S read agreement of the halves, and the halves are deleted.
+# lensfit/slens_exact{,.mid}.jlns, split-half JSONs, S read agreement of the halves (runs/slens_finalize.sh); the
+# halves are deleted only if all of that succeeded.
 # Disk: the four shard files take 36.8 GB, plus up to 36.8 GB of .tmp while both checkpoint.
 # usage: nohup bash base-model-welfare/runs/slens_exact.sh >> base-model-welfare/runs/slens_exact.log 2>&1 &
 set -uo pipefail
@@ -81,16 +82,6 @@ wait $p0; e0=$?
 wait $p1; e1=$?
 wait $w0 $w1
 sleep 5
-rm -f "$L"/$NAME.s?of2*.tmp
-log "shards ended (exit $e0 / $e1): $(command grep -o 'checkpoint at chunk [0-9]*' "$LOGS/$NAME.s0.log" | tail -1), $(command grep -o 'checkpoint at chunk [0-9]*' "$LOGS/$NAME.s1.log" | tail -1)"
-for s in 0 1; do [ -f "$L/$NAME.s${s}of2.jlns" ] && [ -f "$L/$NAME.s${s}of2.mid.jlns" ] || { log "shard $s has no checkpoint; stopping"; exit 1; }; done
-
-ok=1
-for site in "" ".mid"; do
-  python3 "$H/jlns_splithalf.py" "$L/$NAME.s0of2$site.jlns" "$L/$NAME.s1of2$site.jlns" --json "$L/$NAME$site.splithalf.json"
-  python3 "$H/jlns_merge.py" "$L/$NAME$site.jlns" "$L/$NAME.s0of2$site.jlns" "$L/$NAME.s1of2$site.jlns" || ok=0
-done
-python3 "$H/lens_read_agreement.py" --s-halves "$L/$NAME.s0of2.mid.jlns" "$L/$NAME.s1of2.mid.jlns" > "$L/$NAME.read_agreement.txt" 2>&1
-[ "$ok" = 1 ] || { log "a merge failed; the shards are kept"; exit 1; }
-rm "$L"/$NAME.s0of2.jlns "$L"/$NAME.s1of2.jlns "$L"/$NAME.s0of2.mid.jlns "$L"/$NAME.s1of2.mid.jlns
-log "all done"
+log "shards ended (exit $e0 / $e1)"
+# the analyses, merges and deletion (only once everything succeeded) are in slens_finalize.sh
+bash "$ROOT/base-model-welfare/runs/slens_finalize.sh"

@@ -55,7 +55,7 @@ lens() { # name n_windows args...
   done
   # R: read agreement of the halves (block outputs) while they exist
   case "$name" in rlens*) [ -f "$L/$name.read_agreement.txt" ] || python3 "$ROOT/base-model-welfare/homeo/lens_read_agreement.py" \
-    --r-halves "$L/$name.s0of2.jlns" "$L/$name.s1of2.jlns" > "$L/$name.read_agreement.txt" 2>&1 || true;; esac
+    --r-halves "$L/$name.s0of2.jlns" "$L/$name.s1of2.jlns" > "$L/$name.read_agreement.txt" 2>&1 || { log "read agreement failed; the halves are kept"; return 1; };; esac
   # the shards go only once both sites are merged (a rerun after a partial merge resumes from them)
   rm "$L/$name.s0of2.jlns" "$L/$name.s1of2.jlns" "$L/$name.s0of2.mid.jlns" "$L/$name.s1of2.mid.jlns"
   log "$name done"
