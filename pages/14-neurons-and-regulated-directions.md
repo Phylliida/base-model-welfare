@@ -125,6 +125,29 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - **Fix:** report each direction's transmission ‖J_L u‖/‖u‖ next to its token labels (and a gain readout for the last blocks). A transmission of 0.15 says "suppressed downstream; the labels are leakage".
 - In the user's framing: a context-conditioned prediction of the whole logit vector would capture every one-step channel. Context-averaged token readouts cannot, and none of these captures closed-loop effects through sampled tokens.
 
+## Where the absorption happens: a relay of regulation-family neurons (2026-12-01)
+
+**Method** (`runs/lens_blindspot/depth_profile.py` → `depth_profile.json`; float32 forward, 4 windows, all positions from 1).
+- The unit write û of each writer and control is injected after its block. torch.func.jvp follows the first-order change of every later block's attention write, MLP write and MLP activations.
+- Per block: the attention and MLP changes projected on û; what is left along û; the whole perturbation's size; each MLP neuron's share of the projection (under the LN rule).
+- Flagged cancellers are among the 3 best-aligned writers (|cos| ≥ 0.2) of one of the 183 regulated directions: 183 neurons of 1.4M.
+
+| | left along û at block 60 | half-life | whole perturbation at block 60 | family share of the top-12 cancellers |
+|---|---|---|---|---|
+| writers (8; block 60 has no later blocks) | **0.02-0.18** (median ~0.05) | **1-4 blocks** (median 2) | 0.2-2.0× | **0.33-0.85** (median ~0.6) |
+| controls, blocks 29-39 | 0.12-0.15 | 4-7 blocks | 2.8-5.3× | ~0 (one 0.37) |
+| controls, blocks 51-55 | 0.93-1.03 (no decay) | — | 1.4-1.6× | ~0 |
+
+- **Regulated-direction writes are erased within 1-4 blocks.** Ordinary writes fade slowly and diffusely at mid depth, and pass through intact late. The writers' perturbations do not spread either: the late writers' shrink to 0.2-0.3×, while the controls' grow.
+- **The erasers are regulation-family neurons**, often in a relay where each writer's write is erased by the next family writer:
+  - L51:6232 by L52:16269 (−0.17), L54:388, L52:6072, L53:21870, L54:14643;
+  - L54:14643 by L55:20795 (−0.15) and L56:16827;
+  - L55:20795 by L56:16827 (−0.11, the L56.pushback.0 writer);
+  - L29:4817 by L31:12551, L30:6041, L32:2759, and L32:1537 / L32:1896 (members of 6-7 families each).
+- **Who does it:** MLPs at mid depth. At blocks 51-55 attention takes about half (−0.44 to −0.58 of the write). For the writers at blocks 29 and 30, most of the MLP cancellation runs through the post_ffw_norm's own rescaling (the LN-rule sum gives only −0.30 / −0.005 of −0.96 / −0.85). Elsewhere the activations carry it (LN-rule ≈ exact).
+- **Reading:** the closed-loop pushback measured on the token level ([page 06](06-closed-loop-regulation.md)) has an internal counterpart, seen directly. A write along a regulated direction is cancelled at first order by a nearby chain of neurons from the same families, plus attention late. The family structure found from weights on 11-12 (one neuron defining a family across consecutive blocks) is that relay.
+- **Caveats:** first order (exact at these doses, per the steering test), averaged over 4 windows and all positions. "Along û" measures only the injected direction (the whole-perturbation column tracks the rest). The LN-rule neuron shares leave out the norm's own term where it matters (blocks 29-30). This is one writer per family; whether the relay is the same in states where the directions are naturally active (at the writers' top firings) is untested.
+
 ## Not done yet
 
 - Stage 1 weight reads at scale.
