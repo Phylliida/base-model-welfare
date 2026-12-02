@@ -144,6 +144,15 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
   - L54:14643 by L55:20795 (−0.15) and L56:16827;
   - L55:20795 by L56:16827 (−0.11, the L56.pushback.0 writer);
   - L29:4817 by L31:12551, L30:6041, L32:2759, and L32:1537 / L32:1896 (members of 6-7 families each).
+- **Which regulated directions the relays belong to** (direction families from `probe_dirs.json`; a neuron counts if it is a top-3 writer at |cos| ≥ 0.2):
+
+| relay | writers | erasers | families |
+|---|---|---|---|
+| sentence-length homeostat | L29:4817 (L29/L31.pushback.0), L30:19426 (L30/31/32.pushback.0) | L32:1537, L32:1896 (L32/33.pushback.0); L40:6469, L42:9679 (L40-44.pushback.0, the family of the L40 boundary thermostat) | **sentence position** (pushback.0, L29-44); the same neurons write break vs continue (amplify, L29-32) |
+| proper names | L35:9267 (L35.pushback.0, L37.pushback.1), L37:2791 (L37/38/39.pushback.1), L39:16928 (L40/41.pushback.1) | L38:12457 (L40.pushback.1), L41:22151, L41:22994 (L41.pushback.1), L32:2759; and sentence-position neurons (L42:9679, L40:6469) | **proper names** (pushback.1, L31-43) |
+| late predictability | L51:6232 (L51.pushback.0, L52.pushback.0, L53.pushback.1), L54:14643, L55:20795 | L52:16269 (L52.pushback.0, L54.pushback.0), L53:21870, then L55:20795 erases L54:14643 and L56:16827 erases L55:20795 | **predictability** (L52.pushback.0, amplify.1 at L49-57) and the unidentified late pushbacks L52-56 |
+
+  Single neurons write directions of several adjacent blocks and of both sides (pushback and amplify), and the relays cross families: proper-names writes are partly erased by sentence-position neurons.
 - **Who does it:** MLPs at mid depth. At blocks 51-55 attention takes about half (−0.44 to −0.58 of the write). For the writers at blocks 29 and 30, most of the MLP cancellation runs through the post_ffw_norm's own rescaling (the LN-rule sum gives only −0.30 / −0.005 of −0.96 / −0.85). Elsewhere the activations carry it (LN-rule ≈ exact).
 - **Reading:** the closed-loop pushback measured on the token level ([page 06](06-closed-loop-regulation.md)) has an internal counterpart, seen directly. A write along a regulated direction is cancelled at first order by a nearby chain of neurons from the same families, plus attention late. The family structure found from weights on 11-12 (one neuron defining a family across consecutive blocks) is that relay.
 - **Caveats:** first order (exact at these doses, per the steering test), averaged over 4 windows and all positions. "Along û" measures only the injected direction (the whole-perturbation column tracks the rest). The LN-rule neuron shares leave out the norm's own term where it matters (blocks 29-30). This is one writer per family; whether the relay is the same in states where the directions are naturally active (at the writers' top firings) is untested.
