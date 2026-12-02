@@ -307,7 +307,9 @@ Checkpoints are renamed into place atomically, so reading them is safe. Results 
   - How read agreement scales is unknown. At mid depth it starts from ~0.
 - **Recommendation:** stop when the GPUs are wanted, finalize (`runs/slens_finalize.sh`), and treat the S columns as meaningful only at blocks 0-2.
   - A cheaper per-window estimator over many more windows may be the better path for S. Many windows with fewer probes each attack the context variance directly.
-  - Status: the user picks the stop time; the deadline goes into `lensfit/slens_exact.deadline`.
+  - **Stopped 12-01 22:52 at the user's request** (GPUs needed). Shard 0 had just checkpointed; shard 1 lost about 25 min.
+  - Finalized at 23:02 (`runs/slens_finalize.sh`, all steps succeeded, halves deleted): `lensfit/slens_exact{,.mid}.jlns` = **162 windows** (84 + 78, 17,982 positions), plus split-half JSONs and `slens_exact.read_agreement.txt` (block 1: 0.32; block 40: 0.01).
+  - Stage 1 reads will pick these up as their S columns (`common.LENS`). The S columns are meaningful at blocks 0-2 only.
 
 ## How it is served and used
 
