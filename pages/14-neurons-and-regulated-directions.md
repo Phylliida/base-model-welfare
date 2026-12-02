@@ -134,11 +134,16 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 
 | | left along û at block 60 | half-life | whole perturbation at block 60 | family share of the top-12 cancellers |
 |---|---|---|---|---|
-| writers (8; block 60 has no later blocks) | **0.02-0.18** (median ~0.05) | **1-4 blocks** (median 2) | 0.2-2.0× | **0.33-0.85** (median ~0.6) |
-| controls, blocks 29-39 | 0.12-0.15 | 4-7 blocks | 2.8-5.3× | ~0 (one 0.37) |
+| writers (8; block 60 has no later blocks) | 0.02-0.18 (median ~0.05) | **1-4 blocks** (median 2) | **0.2-2.0×** | **0.33-0.85** (median ~0.6) |
+| controls, blocks 29-39 | 0.12-0.15 (similar) | 4-7 blocks | 2.8-5.3× | ~0 (one 0.37) |
 | controls, blocks 51-55 | 0.93-1.03 (no decay) | — | 1.4-1.6× | ~0 |
 
-- **Regulated-direction writes are erased within 1-4 blocks.** Ordinary writes fade slowly and diffusely at mid depth, and pass through intact late. The writers' perturbations do not spread either: the late writers' shrink to 0.2-0.3×, while the controls' grow.
+- **Losing its own direction is generic at mid depth; what differs is speed and what happens to the energy** (corrected 12-01 after the user pointed out that the controls also decay).
+  - At blocks 29-39 both writes end low along their own direction by block 60: writers 0.02-0.18, controls 0.12-0.15 (at block 30 the writer keeps slightly more).
+  - Writers lose it in 1-4 blocks, controls in 4-7.
+  - The real difference is the whole perturbation. The controls' writes rotate away from their direction but are carried forward and grow (2.8-5.3x by block 60 at mid depth), which matches their 10-38x larger effect on the output. The writers' perturbations stay near their injected size (0.7-2.0x): damped rather than transformed.
+  - At blocks 51-55 the contrast is stark: controls pass through intact (0.93-1.03 left; perturbation 1.4-1.6x), writers are erased (0.05-0.13 left; perturbation shrinks to 0.2-0.3x).
+  - So "left along the write" alone understates the effect at mid depth. The whole-perturbation size (second figure below) and the output effect carry it.
 - **The erasers are regulation-family neurons**, often in a relay where each writer's write is erased by the next family writer:
   - L51:6232 by L52:16269 (−0.17), L54:388, L52:6072, L53:21870, L54:14643;
   - L54:14643 by L55:20795 (−0.15) and L56:16827;
@@ -161,7 +166,9 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 
 **Depth profiles** (`runs/lens_blindspot/plot_depth.py`): what is left of each write along its own direction after each later block, writer (solid) against its size-matched control (dashed).
 
-![Depth profiles: regulated-direction writes (solid) are erased within 1-4 blocks; size-matched ordinary writes (dashed) fade slowly at blocks 29-39 and persist intact at blocks 51-55](../figures/14-depth-profiles.svg)
+![Depth profiles along the write: writers (solid) lose their own direction in 1-4 blocks, controls (dashed) in 4-7 at blocks 29-39 (both end low); at blocks 51-55 controls keep it intact](../figures/14-depth-profiles.svg)
+
+![Whole perturbation size: the controls' writes are carried forward and grow 1.4-5.3x, the writers' stay near or below their injected size (0.2-2.0x)](../figures/14-perturbation-size.svg)
 - **Who does it:** MLPs at mid depth. At blocks 51-55 attention takes about half (−0.44 to −0.58 of the write). For the writers at blocks 29 and 30, most of the MLP cancellation runs through the post_ffw_norm's own rescaling (the LN-rule sum gives only −0.30 / −0.005 of −0.96 / −0.85). Elsewhere the activations carry it (LN-rule ≈ exact).
 - **Reading:** the closed-loop pushback measured on the token level ([page 06](06-closed-loop-regulation.md)) has an internal counterpart, seen directly. A write along a regulated direction is cancelled at first order by a nearby chain of neurons from the same families, plus attention late. The family structure found from weights on 11-12 (one neuron defining a family across consecutive blocks) is that relay.
 - **Caveats:** first order (exact at these doses, per the steering test), averaged over 4 windows and all positions. "Along û" measures only the injected direction (the whole-perturbation column tracks the rest). The LN-rule neuron shares leave out the norm's own term where it matters (blocks 29-30). This is one writer per family; whether the relay is the same in states where the directions are naturally active (at the writers' top firings) is untested.
