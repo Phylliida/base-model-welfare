@@ -184,8 +184,8 @@ def main():
   details {{ margin-top: 6px; }} img {{ max-width: 100%; }}
 </style></head><body><main>
 <h1>Regulation relays in GLM-4-32B-Base</h1>
-<p>A write along a regulated direction is erased within 1-4 blocks, mostly by other neurons from the same regulation families
-(and, late, by attention); size-matched ordinary writes fade slowly or pass through. First-order (exact at these doses), float32
+<p>A write along a regulated direction loses its own direction within 1-4 blocks while its perturbation stays small, damped mostly by other neurons
+from the same regulation families (and, late, by attention); size-matched ordinary writes rotate away more slowly while growing 3-5x at mid depth, or pass through intact late. First-order (exact at these doses), float32
 forward of the dequantized Q4_K_S weights, 4 rollout windows, all positions. Wiki page 14, 2026-12-01.</p>
 <div class="key">
   <span><span class="sw" style="background:{STYLE['writer'][0]};border:2px solid {STYLE['writer'][1]}"></span>writer studied (best-aligned neuron of a regulated direction)</span>
@@ -197,7 +197,10 @@ forward of the dequantized Q4_K_S weights, 4 rollout windows, all positions. Wik
 "x% left" is what survives along the write at block 60.</p>
 {''.join(parts)}
 <section><h2>Depth profiles</h2><p class="desc">What is left of each write along its own direction after each later block: writer (solid) and its size-matched control (dashed).</p>
-<img src="14-depth-profiles.svg" alt="Depth profiles of the eight writer and control pairs"></section>
+<img src="14-depth-profiles.svg" alt="Depth profiles of the eight writer and control pairs">
+<p class="desc">At blocks 29-39 both writes end low along their own direction; the difference there is speed and, below, what happens to the energy:
+the controls' perturbations are carried forward and grow, the writers' stay near their injected size.</p>
+<img src="14-perturbation-size.svg" alt="Whole perturbation size of the eight writer and control pairs"></section>
 </main></body></html>
 """
     os.makedirs(os.path.dirname(OUT_HTML), exist_ok=True)
