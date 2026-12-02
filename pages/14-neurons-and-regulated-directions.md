@@ -184,6 +184,13 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - Made by `runs/lens_blindspot/draw_circuits.py` from `depth_profile.json`. It shows the three relays laid out by block, with each relay's edges also as a table.
 - An arrow runs from a writer to what erases its write. The number is the fraction of the write cancelled along its own direction: a neuron's LN-rule share, or for the norm and attention boxes the post-MLP-norm part or the attention total.
 - Box styles: filled for regulation-family neurons, dashed for others, purple for mechanisms.
+- **Full version with lens tokens:** [figures/14-regulation-circuits-full.html](../figures/14-regulation-circuits-full.html) (added 12-01 at the user's request).
+  - All 12 cancellers of every writer (83 neurons across the three relays) plus the mechanism boxes, each neuron with its top-10 R-lens tokens. Hovering a card highlights its edges.
+  - Each card shows the pole the neuron writes in the circuit: + for writers; for cancellers, the pole opposing the writer's direction, −sign(w_c · û).
+  - Made by `runs/lens_blindspot/draw_circuits_tokens.py`. The token lists are cached in `circuit_tokens.json`, computed with stage 1's own `layer_reads` (equal to the stage 1 tables for all 32 neuron-poles that have one).
+  - Most cancellers' lists are as noisy as the writers'. The clearest exceptions are ellipsis, bracket and newline lists ("…↵", "[…]"): the sentence-position cancellers L30:6041, L31:12551, L32:1537 and L40:6469, plus two non-family cancellers of the proper-names writer L35:9267 (L36:15564, L36:7660).
+  - Some proper-names cancellers lean to names (L38:15541: Yuan, Mandarin, China).
+  - " GOODMAN" and " Swinger" recur in the lists of about ten unrelated neurons at blocks 29-38. They look like a token bias of the lens at these blocks rather than anything about the neurons.
 
 **Depth profiles** (`runs/lens_blindspot/plot_depth.py`): what is left of each write along its own direction after each later block, writer (solid) against its size-matched control (dashed).
 
