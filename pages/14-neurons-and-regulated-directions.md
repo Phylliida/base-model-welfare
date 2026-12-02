@@ -190,7 +190,7 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
   - Made by `runs/lens_blindspot/draw_circuits_tokens.py`. The token lists are cached in `circuit_tokens.json`, computed with stage 1's own `layer_reads` (equal to the stage 1 tables for all 32 neuron-poles that have one).
   - Most cancellers' lists are as noisy as the writers'. The clearest exceptions are ellipsis, bracket and newline lists ("…↵", "[…]"): the sentence-position cancellers L30:6041, L31:12551, L32:1537 and L40:6469, plus two non-family cancellers of the proper-names writer L35:9267 (L36:15564, L36:7660).
   - Some proper-names cancellers lean to names (L38:15541: Yuan, Mandarin, China).
-  - " GOODMAN" and " Swinger" recur in the lists of about ten unrelated neurons at blocks 29-38. They look like a token bias of the lens at these blocks rather than anything about the neurons.
+  - " GOODMAN" and " Swinger" recur in the lists of 11 unrelated neuron-poles at blocks 30-57. They look like a token bias of the lens rather than anything about the neurons.
 
 **Depth profiles** (`runs/lens_blindspot/plot_depth.py`): what is left of each write along its own direction after each later block, writer (solid) against its size-matched control (dashed).
 
