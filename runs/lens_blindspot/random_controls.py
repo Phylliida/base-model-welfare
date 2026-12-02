@@ -12,7 +12,9 @@ first-order pass (torch.func.jvp, batched over 10 neurons with vmap; float32 for
   along60:    what is left along û after block 60
   dh60:       the whole perturbation's size after block 60, |dh| / |û|
   out:        first-order KL per unit write², 1/2 Var_p(dz) at every 4th position from 16 (dz the logit change)
-The writer's percentile among the 100 per metric goes to random_controls.json and the summary printed at the end.
+The writer's percentile among the 100 per metric goes to random_controls.json and the summary printed at the end, with
+the per-block profiles (along: what is left along û after each later block; norm: |dh| / |û|) for the depth-profile figure
+(plot_random.py). Blocks already in the json with profiles are skipped.
 
 usage (from ~/prog/llm-tests): python3 base-model-welfare/runs/lens_blindspot/random_controls.py [--threads 48]
 """
@@ -36,6 +38,7 @@ import pyarrow.parquet as pq  # noqa: E402
 OUT = C.ROOT / 'base-model-welfare' / 'runs' / 'lens_blindspot'
 T, N_WIN, N_RAND, K = 128, 2, 100, 10
 ROWS = torch.arange(16, T - 1, 4)
+METRICS = ('half_life', 'along60', 'dh60', 'out')
 
 
 def pick(L, J, act, fam, rng):
@@ -82,7 +85,8 @@ def metrics(m, base, L, U):
         idx = np.nonzero(along[i] <= 0.5)[0]
         if len(idx):
             hl[i] = blocks[idx[0]] - L
-    return dict(half_life=hl, along60=along[:, -1] if blocks else np.ones(k), dh60=norm[:, -1] if blocks else np.ones(k), out=out)
+    return dict(half_life=hl, along60=along[:, -1] if blocks else np.ones(k), dh60=norm[:, -1] if blocks else np.ones(k), out=out,
+                along=along, norm=norm)
 
 
 def main():
@@ -112,11 +116,11 @@ def main():
     res_path = OUT / 'random_controls.json'
     res = json.load(open(res_path)) if res_path.exists() else {}
     for L in sorted(writers):
-        if str(L) in res:
+        if 'along' in res.get(str(L), {}):
             continue
         neurons = [writers[L], old_ctrl[L]] + sets[L]['random']
         W = C.mlp(L)['write']
-        allm = {key: [] for key in ('half_life', 'along60', 'dh60', 'out')}
+        allm = {key: [] for key in METRICS + ('along', 'norm')}
         for i in range(0, len(neurons), K):
             idx = neurons[i:i + K]
             U = W[:, idx].T.contiguous()
@@ -126,10 +130,10 @@ def main():
                 allm[key] += mt[key].tolist()
             print(f'{time.strftime("%H:%M:%S")} L{L}: {min(i + K, len(neurons))}/{len(neurons)} neurons ({time.time() - t0:.0f}s)', flush=True)
         r = dict(writer=writers[L], control=old_ctrl[L], random=sets[L]['random'], pool=sets[L]['pool'], window=sets[L]['window'],
-                 **{key: v for key, v in allm.items()})
-        rnd = {key: np.array(v[2:], dtype=float) for key, v in allm.items()}
+                 blocks=list(range(L + 1, C.N_LAYER)), **{key: v for key, v in allm.items()})
+        rnd = {key: np.array(allm[key][2:], dtype=float) for key in METRICS}
         pct = {}
-        for key in allm:
+        for key in METRICS:
             x, w_ = rnd[key], allm[key][0]
             ok = ~np.isnan(x)
             if key == 'half_life':  # NaN = never halves = slowest; the writer's percentile among them by speed

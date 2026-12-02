@@ -195,6 +195,7 @@ forward of the dequantized Q4_K_S weights, 4 rollout windows, all positions. Wik
 </div>
 <p class="desc">An arrow runs from a writer to what erases its write; the number is the fraction of the write it cancels along the write's own direction.
 "x% left" is what survives along the write at block 60.</p>
+<p class="desc">The full version, with all 12 cancellers of each writer and every neuron's top-10 R-lens tokens: <a href="14-regulation-circuits-full.html">14-regulation-circuits-full.html</a>.</p>
 {''.join(parts)}
 <section><h2>Depth profiles</h2><p class="desc">What is left of each write along its own direction after each later block: writer (solid) and its size-matched control (dashed).</p>
 <img src="14-depth-profiles.svg" alt="Depth profiles of the eight writer and control pairs">
