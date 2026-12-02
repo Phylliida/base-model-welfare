@@ -154,99 +154,10 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 
   Single neurons write directions of several adjacent blocks and of both sides (pushback and amplify), and the relays cross families: proper-names writes are partly erased by sentence-position neurons.
 
-**Circuit diagram.**
-- An arrow runs from a writer to what erases its write. The label is the fraction of the injected write cancelled along its own direction: the neuron's LN-rule share, or for the mechanism boxes the attention total or the post-MLP-norm part (exact minus LN-rule MLP).
-- Filled boxes are regulation-family neurons (top-3 writers of a regulated direction); dashed boxes are other neurons.
-- "x% left" is what survives along the write at block 60.
-
-```mermaid
-flowchart LR
-  classDef writer fill:#cfe3f2,stroke:#1d5c85,stroke-width:2px,color:#0c2233
-  classDef fam fill:#e8dcc8,stroke:#8a5a1c,color:#2b1a05
-  classDef other fill:#ffffff,stroke:#8c8c8c,stroke-dasharray:4 3,color:#333333
-  classDef mech fill:#e6e1ee,stroke:#5b3f86,color:#1f1530
-
-  subgraph SP["Sentence-length homeostat: sentence position (pushback.0, blocks 29-44)"]
-    W29["L29:4817 writer<br/>2% left · half-life 3 blocks"]:::writer
-    W30["L30:19426 writer<br/>18% left · half-life 4"]:::writer
-    N30["post-MLP norms<br/>blocks 30-34"]:::mech
-    E31a["L31:12551<br/>break vs continue · proper names"]:::fam
-    E30a["L30:6041<br/>break vs continue"]:::fam
-    E32a["L32:1537<br/>6 families"]:::fam
-    E32b["L32:1896<br/>7 families"]:::fam
-    E40a["L40:6469<br/>L40-42 pushback.0"]:::fam
-    E42a["L42:9679<br/>L42-44 pushback.0"]:::fam
-  end
-
-  subgraph PN["Proper names (pushback.1, blocks 31-43)"]
-    W35["L35:9267 writer<br/>6% left · half-life 1"]:::writer
-    W37["L37:2791 writer<br/>4% left · half-life 2"]:::writer
-    W39["L39:16928 writer<br/>4% left · half-life 2"]:::writer
-    E32c["L32:2759<br/>proper names"]:::fam
-    E36a["L36:3924<br/>sentence position"]:::fam
-    E36b["L36:21344"]:::other
-    E38a["L38:12457<br/>proper names"]:::fam
-    E38b["L38:15541"]:::other
-    E39a["L39:16818<br/>chatty vs institutional"]:::fam
-    E41a["L41:22151<br/>proper names · sentence position"]:::fam
-    E41b["L41:22994<br/>proper names"]:::fam
-  end
-
-  subgraph LP["Late predictability (L52 pushback.0, amplify.1, unidentified L52-56 pushbacks)"]
-    W51["L51:6232 writer<br/>spam / word salad · 4.5% left · half-life 2"]:::writer
-    W54["L54:14643 writer<br/>13% left · half-life 2"]:::writer
-    W55["L55:20795 writer<br/>7.5% left · half-life 1"]:::writer
-    ATT["attention<br/>blocks 52-58"]:::mech
-    E52a["L52:16269<br/>predictability · 7 directions"]:::fam
-    E54a["L54:388<br/>L54 pushback.2"]:::fam
-    E52b["L52:6072<br/>prose vs structured"]:::fam
-    E53a["L53:21870<br/>predictability"]:::fam
-    E56a["L56:16827<br/>L56 pushback.0"]:::fam
-    E56b["L56:20603"]:::other
-    E56c["L56:12162"]:::other
-    W60["L60:6956 writer<br/>last block"]:::writer
-    FN["final norm<br/>acts as a temperature knob (R² 0.65)"]:::mech
-  end
-
-  W29 -->|"0.66"| N30
-  W29 -->|"0.07"| E31a
-  W29 -->|"0.04"| E30a
-  W29 -->|"0.03"| E32c
-  W29 -->|"0.03"| E32a
-  W29 -->|"0.02"| E32b
-  W30 -->|"0.85"| N30
-  W30 -->|"0.03"| E31a
-  W30 -.->|"0.02"| E52a
-  W30 -.->|"0.02"| E54a
-
-  W35 -->|"0.04"| E36b
-  W35 -->|"0.03"| E36a
-  W35 -->|"0.03"| W37
-  W37 -->|"0.07"| E39a
-  W37 -->|"0.05"| E38b
-  W37 -->|"0.03"| E42a
-  W37 -->|"0.02"| E38a
-  W39 -->|"0.05"| E41a
-  W39 -->|"0.04"| E41b
-  W39 -->|"0.03"| E40a
-  W39 -->|"0.02"| E42a
-
-  W51 -->|"0.44"| ATT
-  W51 -->|"0.17"| E52a
-  W51 -->|"0.08"| E54a
-  W51 -->|"0.03"| E52b
-  W51 -->|"0.02"| E53a
-  W51 -->|"0.02"| W54
-  W54 -->|"0.58"| ATT
-  W54 -->|"0.15"| W55
-  W54 -->|"0.06"| E56a
-  W54 -->|"0.04"| E56b
-  W55 -->|"0.54"| ATT
-  W55 -->|"0.11"| E56a
-  W55 -->|"0.09"| E56b
-  W55 -->|"0.06"| E56c
-  W60 --> FN
-```
+**Circuit diagram:** [figures/14-regulation-circuits.html](../figures/14-regulation-circuits.html). Open it in a browser.
+- Made by `runs/lens_blindspot/draw_circuits.py` from `depth_profile.json`. It shows the three relays laid out by block, with each relay's edges also as a table.
+- An arrow runs from a writer to what erases its write. The number is the fraction of the write cancelled along its own direction: a neuron's LN-rule share, or for the norm and attention boxes the post-MLP-norm part or the attention total.
+- Box styles: filled for regulation-family neurons, dashed for others, purple for mechanisms.
 
 **Depth profiles** (`runs/lens_blindspot/plot_depth.py`): what is left of each write along its own direction after each later block, writer (solid) against its size-matched control (dashed).
 
