@@ -248,6 +248,14 @@ The comparisons above use one control per writer. The user asked whether the wri
 
 ![Each writer (star) against 100 random size-matched neurons of its block (grey) and the earlier single control (diamond): at blocks 29-55 the writers halve faster and have smaller perturbations and output effects than all 100](../figures/14-random-controls.svg)
 
+**The same as depth profiles** (added 12-02 at the user's request; `plot_random_depth.py`). Each writer is drawn in colour against its 100 random neurons, which are faint grey lines that blur into a band. The rerun that saved the per-block profiles reproduced every summary number exactly.
+- Along its own direction: at blocks 29-39 the writers leave the band within 2-4 blocks and run below it, then end near its bottom by block 60 (the L30 writer climbs back above it from block 45). At blocks 51-55 the band stays near 1, and the writers fall to 0.1-0.3.
+- Whole perturbation: the band grows steadily to 3-5× by block 60 at mid depth (1.4-1.6× late). The writers' perturbations shrink to 0.2-0.5 within 2-3 blocks and stay far below the band, creeping back only to 0.7-1.8 by the last blocks.
+
+![Depth profiles along the write: each writer (colour) against 100 random size-matched neurons of its block (grey band); writers leave the band within a few blocks](../figures/14-depth-profiles-random.svg)
+
+![Whole perturbation size: the random neurons' writes grow 3-5x by block 60 at mid depth (grey band); the writers' shrink to 0.2-0.5 within a few blocks and stay below the band](../figures/14-perturbation-size-random.svg)
+
 - **Caveats:**
   - 2 windows × 128 tokens per neuron (the writer–random gaps are many times the spread, so this does not change the ranking).
   - The pool excludes only the top-3 family writers, so a few random draws are family members under a looser definition; including them works against the writers.
