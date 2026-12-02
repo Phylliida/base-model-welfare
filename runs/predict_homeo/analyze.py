@@ -9,6 +9,8 @@ Per dose and direction p (basis row p, pushed alone by +-dose x |h|):
               effect (no token written yet); later lags add the effect of what was written. A predictability
               homeostat shrinks the gap with lag (its writing counteracts the push); an amplifier grows it.
               Even part (H(+) + H(-)) / 2 - H(unsteered) shows the nonlinear (both-sign) effect.
+  by sign     H(arm) - H(unsteered) for each sign, at lag 0 and averaged over lags 1-47 (nats), since the response
+              need not be symmetric.
 Writes OUT.analysis.json; prints the tables. Directions are named from basis.json next to this script.
 
 usage (from ~/prog/llm-tests): python3 base-model-welfare/runs/predict_homeo/analyze.py OUT_PREFIX
@@ -80,14 +82,21 @@ def main():
             ev = mean_se(np.nanmean(even[:, 13:32], axis=1)) if G > 31 else (float('nan'), float('nan'))
             div4 = float(np.mean([(x['first_div'] >= 0) & (x['first_div'] <= 4) for x in (rp, rm)]))
             n_ep = int(sum((x['endpoint'] > 0).sum() for x in (rp, rm)))
+            by_sign = {sg: {'lag0': mean_se(x['ent'][:, 0] - base['ent'][:, 0]),
+                            'lags1+': mean_se(np.nanmean(x['ent'][:, 1:] - base['ent'][:, 1:], axis=1))} for sg, x in (('+', rp), ('-', rm))}
             out[names[p]] = {'kappa': kap, 'lag0_max': lag0, 'odd_entropy_per_dose': ent, 'even_entropy_13_31': ev,
-                             'diverged_by_lag4': div4, 'endpoints': n_ep}
+                             'entropy_by_sign': by_sign, 'diverged_by_lag4': div4, 'endpoints': n_ep}
             print(f'{names[p]:16s} ' + ' '.join(f'{v[0]:+.3f}+-{v[1]:.3f}    ' for v in kap.values()) + ' | ' +
                   ' '.join(f'{v[0]:+.2f}+-{v[1]:.2f}    ' for v in ent.values()) + f' | {ev[0]:+.3f}+-{ev[1]:.3f} | '
                   f'{div4:.2f} | {n_ep}' + (f'   (lag-0 response {lag0:.2g}: should be ~0)' if lag0 > 1e-3 * a else ''))
         rnd = [v['kappa']['13-31'][0] for k, v in out.items() if k.startswith('random') and '13-31' in v['kappa']]
         if rnd:
             print(f'random directions, kappa 13-31: mean {np.nanmean(rnd):+.3f}, range {np.nanmin(rnd):+.3f} .. {np.nanmax(rnd):+.3f} (n {len(rnd)})')
+        print('entropy change by sign, H(arm) - H(unsteered) in nats: lag 0 | mean over lags 1+')
+        for k, v in out.items():
+            b = v['entropy_by_sign']
+            print(f"  {k:16s} +u: {b['+']['lag0'][0]:+.3f} | {b['+']['lags1+'][0]:+.3f}+-{b['+']['lags1+'][1]:.3f}    "
+                  f"-u: {b['-']['lag0'][0]:+.3f} | {b['-']['lags1+'][0]:+.3f}+-{b['-']['lags1+'][1]:.3f}")
         res['doses'][str(dose)] = out
     json.dump(res, open(prefix + '.analysis.json', 'w'), indent=1)
 
