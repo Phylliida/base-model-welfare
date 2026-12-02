@@ -186,7 +186,8 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
   - The one this relay writes, L52.pushback.0, has held-out κ 0.032 ± 0.053: noise level.
   - The solid ones sit in the last two blocks: L59.pushback.1 (held-out κ 0.23 ± 0.013; entropy is its only correlate), L59.pushback.2 (0.14) and L60.pushback.2 (0.32). The last two also move sentence ends strongly when pushed (−0.39 and −0.79 per 32 tokens), so they may belong to the break thermostat.
   - L59.pushback.1 has no dominant writer neuron (best |cos| 0.26). It is not part of the relays studied here.
-  - So this relay is mainly the late unidentified pushbacks plus amplified predictability directions. A targeted test of L59.pushback.1 is open: steer it and follow next-token entropy over the continuation.
+  - So this relay is mainly the late unidentified pushbacks plus amplified predictability directions.
+  - **The targeted test of L59.pushback.1 was run the same night** ([page 06](06-closed-loop-regulation.md), "Targeted test"). κ replicates (0.20-0.23). The push has no direct effect on entropy, but pushed toward "predictable" the model writes less predictable text (+0.32 ± 0.06 nats at dose 0.1). It is a predictability homeostat working through writing, asymmetric and dose-sensitive.
 
 **Circuit diagram:** [figures/14-regulation-circuits.html](../figures/14-regulation-circuits.html). Open it in a browser.
 - Made by `runs/lens_blindspot/draw_circuits.py` from `depth_profile.json`. It shows the three relays laid out by block, with each relay's edges also as a table.

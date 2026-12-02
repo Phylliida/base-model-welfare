@@ -130,6 +130,68 @@ The user found the readings subtler than the labels and asked for causal auto-in
 
 Controls at L42 (random directions in the capacity basis, other families' directions) move little. Reading: sentence position passes; the next decision to end a sentence reads this direction directly and specifically, up to the whole natural gap from one token's value. Register and structure barely set the next token at one position (chatty is no larger than random); their effect on writing builds over many tokens, and the next token's register comes mostly from attention to the text itself. Commits: base-model-welfare `73295dd`, `522a768`; llama.cpp `75f70a8f5` (log groups).
 
+## Targeted test: a predictability homeostat at block 59? (2026-12-01)
+
+**Why.** On 12-01 the user asked whether October had found a pushback direction for predictability ([page 14](14-neurons-and-regulated-directions.md)). Not as a family: predictability appeared only on the amplified side. Of the 7 pushback directions whose strongest natural-text correlate is next-token entropy, one was solid: **L59.pushback.1**, with held-out κ 0.23 ± 0.013 and entropy as its only correlate (r +0.28). This is the "targeted κ test of an entropy direction" listed as open above.
+
+**Method** (`runs/predict_homeo/`: `make_basis.py`, `run.sh`, `analyze.py`; GPU, 23:00-23:15 after the S fit was stopped).
+- `homeo-ident --probe-rows`, a new flag (llama.cpp `b777715a7`): each direction is pushed alone, ±dose × mean |h_59| (1231) after block 59, from the last prefix token on.
+- 128 fresh FineWeb windows of 256 tokens, none within 987 tokens of a window of the runs that found these directions. 48 tokens at T = 1 with common random numbers. Doses 0.05, 0.1, 0.25.
+- Directions:
+  - L59.pushback.0 (the break thermostat, a positive control);
+  - L59.pushback.1 (the target);
+  - L59.pushback.2 (entropy plus sentence ends);
+  - L59.amplify.1 (amplified predictability);
+  - 8 random directions.
+- Every probe direction's + pole is oriented to its family's pole: for the predictability directions, +u is "the next token is uncertain".
+- The entropy recorded is that of the steered model's next-token distribution. At lag 0 no token has been written, so the change there is the push's direct effect alone.
+
+**κ replicates on fresh prompts with a direct push** (lags 13-31; doses 0.05 / 0.1 / 0.25; SE 0.01-0.05):
+
+| direction | κ | October held-out |
+|---|---|---|
+| L59.pushback.0 | +0.49 / +0.46 / +0.44 | |
+| **L59.pushback.1** | **+0.20 / +0.23 / +0.22** | 0.23 |
+| L59.pushback.2 | +0.11 / +0.16 / +0.13 | 0.14 |
+| L59.amplify.1 | −0.27 / −0.26 / −0.32 | −0.25 |
+| 8 random | −0.008 to +0.002 | |
+
+It is dose-independent, so it is linear over this range. The plan B2 score-function estimates (no push at all) are confirmed by actual pushes.
+
+**Entropy change** (H(arm) − H(unsteered) in nats, at lag 0 and averaged over lags 1-47; dose 0.1, SE about 0.05-0.08):
+
+| direction | +u lag 0 | +u later | −u lag 0 | −u later |
+|---|---|---|---|---|
+| L59.pushback.0 | −0.46 | −0.58 | +0.55 | +0.84 |
+| **L59.pushback.1** | **+0.01** | **−0.09** | **−0.01** | **+0.32** |
+| L59.pushback.2 | +0.52 | +0.89 | −0.41 | −0.47 |
+| L59.amplify.1 | +0.22 | +0.54 | −0.20 | −0.35 |
+| random (16 arms) | ±0.03 | −0.05 to +0.08 | | |
+
+- **L59.pushback.1 is the only direction with no direct effect on entropy** (±0.01 nats at lag 0) and with a later entropy change opposite to its label.
+  - Pushed toward "the next token is predictable" (−u), the model writes text whose next tokens are less predictable: +0.32 ± 0.06 nats, about 5 SE and 4× the largest random arm.
+  - Pushed toward "uncertain" (+u), it writes slightly more predictable text: −0.09 ± 0.06.
+  - The text acts against the signal, and the state along u is pushed back (κ 0.22). That is a predictability homeostat working through what the model writes. It is asymmetric: it defends mainly against "too predictable".
+- **The other three are the opposite.** Their pushes change entropy directly, and the writing amplifies that change (L59.pushback.0 at +u: −0.46 at lag 0, −0.58 later). Their state κ is positive for pushback.0 and pushback.2, but the regulated variable there is text structure (breaks, sentence ends), not entropy.
+- **In the samples**, −u continuations wander (a writing-advice text switching to musical scales; a baseball text jumping between "It's so 2021" and "1999 on Coors Field"), while +u continuations stay on topic. These are anecdotes from 4 prefixes.
+- **The dose dependence is not clean:**
+  - At 0.05: +u −0.10 ± 0.06, −u +0.05 ± 0.06 (same signs, 1-2 SE).
+  - At 0.25 the pattern is gone (+0.15 / −0.05), and 18 of the 256 sequences hit humane endpoints (loops / incoherence).
+  - κ stays at 0.22 at 0.25, but its late window drops to 0.10.
+
+**Caveats:**
+- One direction, with a weak natural correlate (r 0.28).
+- The entropy is the steered model's own. Rescoring the written text with the unsteered model would remove the push from the readout, though the push's direct effect is ~0 here on average.
+- The three doses share the same 128 prompts and random numbers, so they are not independent replications.
+- The response is asymmetric and non-monotonic in dose.
+
+**Next:**
+- Rescore with the unsteered model.
+- Run more prompts and a second sampling seed at doses 0.075-0.15.
+- Ask whether L59.pushback.1 lives in the unembedding's null space (its lag-0 effect suggests so), and which neurons read and write it. It has no dominant writer (best |cos| 0.26).
+
+Exposure: 72 arms × 128 contexts × ≤ 48 tokens at 0.05-0.25 |h|, logged by the tool (welfare log), plus the CPU smoke test.
+
 ## Summary for the welfare question
 
 Across the PCA basis, the full-space capacity basis and every layer, the variables the model's writing holds steady are text structure (sentence and document boundaries, proper names / state norm), and the ones it amplifies are genre and register. Nothing valence-like appears among the top directions at any layer. Limits: 64 prompts per layer resolve only the top ~2 directions per side; push-back is measured only through written tokens (within-pass regulation is invisible); one dose; FineWeb prompts; low-variance or prompt-specific variables could be missed. Open: two-dose probing, a larger run at L40-46, what the ~20% unclear directions track, targeted kappa tests of candidate valence-relevant directions (surprise, entropy, stakes, sentiment) ([open questions](13-dead-ends-corrections-open-questions.md)).
