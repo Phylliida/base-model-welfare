@@ -119,6 +119,27 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - **Temperature appears only at the last block.** At block 60, where a write goes straight into the final norm, the writer's effect is temperature-shaped (R² 0.61-0.69) and the control's is a token shift (lens R² 0.99, temperature 0.07-0.10). In blocks 29-55 the writers' small residual effects look like the controls': temperature R² ~0.2, lens ~0.15, both ~0.4.
 - **Token lenses explain little of any mid-block neuron's effect.** The R-lens read accounts for ~15% of the p-weighted log-prob change at blocks 29-51 (0.3 at 54-55), for writers and controls alike.
 
+**What the R-lens says about them** (stage 1 reads, `neurons/reads/L{LL}.parquet`, `write_R_str`: top tokens of the transported write, + pole; added 12-01 after the user asked how R-space interprets these neurons):
+
+| block | writer | its R-lens tokens | control | its R-lens tokens |
+|---|---|---|---|---|
+| 29 | 4817 | dismay, les, assure, decisive, useless, —he, depths | 19677 | analysed, POLITICO, 上都, GOODMAN, SSION, 民主 |
+| 30 | 19426 | ⏎, .⏎, ...⏎, ., …⏎, ",", ⏎⏎ | 6230 | ly, <, ...⏎, ment, identify, ally |
+| 35 | 9267 | sequential, ammo, icone, baugh, lush, olicited | 8901 | wl, olley, 던, iffe, osen, arta |
+| 37 | 2791 | ucci, ‏, himself, ersch, themselves, 博物馆, 自身 | 4927 | iae, ensis, icus, iceps, icum, aurus |
+| 39 | 16928 | plastics, 尤其是, static, ops, tel, LOT | 5369 | […]⏎⏎, […], [...]⏎⏎, Furthermore, Additionally |
+| 51 | 6232 | ness, IGN, itti, erd, NESS, ale, res | 2708 | electric, Electric, EV, electr, battery |
+| 54 | 14643 | ．, atre, MPS, ilde, ...⏎, ugi, chan | 21595 | AZ, Son, Joshua, az, sag |
+| 55 | 20795 | ara, ushing, lou, ERM, anon, adol, orns | 10574 | JO, co, за, jo, coinc, collaborations |
+| 60 | 6956 | detain, exempt, evidenced, 不禁, proportion, memorandum | 10973 | -b, バ, imar, bishop, Comes, .Com |
+
+- Most writers get fragment lists that look like noise; the controls mostly get a coherent theme (electric vehicles, Latin suffixes, elision and "Furthermore"). The exceptions are the L30 writer, whose newline and period tokens fit its sentence-position role, and L37's reflexive pronouns (himself, themselves, 自身).
+- **In principle R-space is the right object.** A null-space write can affect behaviour only through later layers reading it, or through the final norm's gain. A Jacobian through all later blocks includes the first, at first order. The exact per-context Jacobian (the `jvp` in these experiments) includes both.
+- **What the R-lens gets right:** its transmission ‖J_L w‖/‖w‖ of 0.14-0.41 says these writes are mostly annihilated downstream. That is the correct behavioural summary: they barely move the next token. The token readout normalizes the transported vector, so it shows the leftover 15-40% with the same confidence as a write that passes intact. That leftover is mostly noise, hence the fragments.
+- **What it cannot see by construction:** the R-lens backward detaches RMSNorm's inverse norm (the LN rule). For a write δ into W_U's null space reaching the final norm, the logit change is W_U diag(γ) δ / rms − z (h·δ) / (D rms²). The first term is the near-null leftover the R-lens reads (detain, exempt …). The second scales all logits, a temperature change, and it is the dominant effect at block 60 (temperature R² 0.61-0.69). The LN rule drops exactly that term.
+- **And statistically:** one matrix per block, averaged over contexts, turns a context-dependent gain into a fixed token direction. It explains only ~15% of any mid-block neuron's per-context first-order effect, controls included.
+- Effects through sampled tokens (the closed loop of [page 06](06-closed-loop-regulation.md)) are outside any one-step lens.
+
 **The critique, sharpened.**
 - At mid depth these directions are not read wrongly by token lenses because they act as a temperature knob; they barely act on the next token at all.
 - The R-lens Jacobian holds the decisive fact, that the network suppresses them. The standard readout renormalizes the transported vector before reading tokens, which discards it. The resulting labels describe a 15-25% residue that is half null space.
