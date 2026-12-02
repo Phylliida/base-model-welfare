@@ -276,6 +276,39 @@ Checks built into the code: `jlens-bwtest` and `--dump-grads` / `--compare` (VJP
 - **A bias to know about:** 192 of the 608 windows (32%) are rollout openings (no prior context), against about 5% of the corpus. The old 460-window file is 42% openings. Neuron-lens fits only on document openings (each DCLM document's first 128 tokens), so this leans toward their convention. For the loom's deep-context positions a lens of mid-document windows would represent the text better; `rlens_ext` is that lens, from fewer windows.
 - **For later fits:** use a window stride that does not divide 2,048, or shift the start, so the windows fall at all depths in the rollouts and the even/odd split stays random.
 
+## The exact S fit: one-day check (2026-12-01)
+
+**The run.** `runs/slens_exact.sh`, started 11-30 22:24, open-ended. Settings:
+- `--basis --mid --slens --dim-batch 64`, both GPUs.
+- Shards over a random window order (`lensfit/slens_windows.bin`).
+- 59 windows dropped where max |K_w| / median ≥ 10 at blocks 2-60 (the "monsters").
+- Each window is 96 passes of 64 basis probes, about 16 min per shard. **6.6 windows per hour**: 160 windows (82 + 78; 17,760 positions) after 24.3 h.
+
+Checkpoints are renamed into place atomically, so reading them is safe. Results on the 24-hour checkpoints:
+
+| block | 0 | 5 | 10 | 20 | 30 | 40 | 50 | 55 | 60 |
+|---|---|---|---|---|---|---|---|---|---|
+| split-half, block outputs | 0.029 | 0.41 | 0.60 | 0.61 | 0.71 | 0.74 | 0.73 | 0.69 | 0.92 |
+| split-half, MLP inputs (`.mid`) | 0.008 | 0.41 | 0.61 | 0.65 | 0.74 | 0.75 | 0.73 | 0.70 | 0.85 |
+
+| block | 1 | 2 | 4 | 8 | 16 | 30 | 40 | 55 |
+|---|---|---|---|---|---|---|---|---|
+| S read agreement top-1 (MLP inputs), halves | 0.31 | 0.18 | 0.05 | 0.03 | 0.01 | 0.01 | 0.01 | 0.00 |
+| old random-probe S halves (3,941 windows) | 0.62 | 0.09 | ~0 | ~0 | ~0 | ~0 | ~0 | ~0 |
+
+**Reading.**
+- Per Frobenius norm the exact fit is already far cleaner than the random-probe fit. At block 40, signal power is about 3.1× the noise power of one half; the random-probe fit's noise was 1.5-11× the signal.
+- The token reads are still noise from block 4. At block 1 the exact fit is worse than the old one (0.31 vs 0.62), with 25× fewer windows. So at early blocks the noise is mostly window-to-window (context) variance, not probe noise. More windows help there more than exact probing does.
+- **Projection** (noise power ∝ 1/windows; split-half at block 40 / 20):
+  - 2× the windows (+1.0 day): 0.55 / 0.44;
+  - 4× (+3 days): 0.39 / 0.31;
+  - 8× (+7 days): 0.28 / 0.22.
+  - Reaching 0.2 at block 40 would take about 15 more days. Even the 608-window R lens has 0.14 there.
+  - How read agreement scales is unknown. At mid depth it starts from ~0.
+- **Recommendation:** stop when the GPUs are wanted, finalize (`runs/slens_finalize.sh`), and treat the S columns as meaningful only at blocks 0-2.
+  - A cheaper per-window estimator over many more windows may be the better path for S. Many windows with fewer probes each attack the context variance directly.
+  - Status: the user picks the stop time; the deadline goes into `lensfit/slens_exact.deadline`.
+
 ## How it is served and used
 
 - `llama-server --jlens FILE` loads the matrices onto the GPU (with `-ot token_embd.weight=CUDA0`; [setup](01-setup.md)). `POST /jlens` returns per-token top-k decodes per layer; the same endpoint carries every later readout (value probe, token statistics, exact value lens, branch gradients, direction probes, all-layer probes). R-lens files work in the same slot; layer 60 is empty for the rollout fits.
