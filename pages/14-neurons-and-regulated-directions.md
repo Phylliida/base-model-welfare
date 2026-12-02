@@ -141,7 +141,7 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - **Losing its own direction is generic at mid depth; what differs is speed and what happens to the energy** (corrected 12-01 after the user pointed out that the controls also decay).
   - At blocks 29-39 both writes end low along their own direction by block 60: writers 0.02-0.18, controls 0.12-0.15 (at block 30 the writer keeps slightly more).
   - Writers lose it in 1-4 blocks, controls in 4-7.
-  - The real difference is the whole perturbation. The controls' writes rotate away from their direction but are carried forward and grow (2.8-5.3x by block 60 at mid depth), which matches their 10-38x larger effect on the output. The writers' perturbations stay near their injected size (0.7-2.0x): damped rather than transformed.
+  - The real difference is the whole perturbation. The controls' writes rotate away from their direction but are carried forward and grow (2.8-5.3x by block 60 at mid depth), which matches their 10-38x larger effect on the output. The writers' perturbations stay near their injected size (0.7-2.0x): damped rather than transformed. Against 100 random size-matched neurons per block the writers lie outside the whole distribution on both (see below).
   - At blocks 51-55 the contrast is stark: controls pass through intact (0.93-1.03 left; perturbation 1.4-1.6x), writers are erased (0.05-0.13 left; perturbation shrinks to 0.2-0.3x).
   - So "left along the write" alone understates the effect at mid depth. The whole-perturbation size (second figure below) and the output effect carry it.
 - **The erasers are regulation-family neurons**, often in a relay where each writer's write is erased by the next family writer:
@@ -172,6 +172,49 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 - **Who does it:** MLPs at mid depth. At blocks 51-55 attention takes about half (−0.44 to −0.58 of the write). For the writers at blocks 29 and 30, most of the MLP cancellation runs through the post_ffw_norm's own rescaling (the LN-rule sum gives only −0.30 / −0.005 of −0.96 / −0.85). Elsewhere the activations carry it (LN-rule ≈ exact).
 - **Reading:** the closed-loop pushback measured on the token level ([page 06](06-closed-loop-regulation.md)) has an internal counterpart, seen directly. A write along a regulated direction is cancelled at first order by a nearby chain of neurons from the same families, plus attention late. The family structure found from weights on 11-12 (one neuron defining a family across consecutive blocks) is that relay.
 - **Caveats:** first order (exact at these doses, per the steering test), averaged over 4 windows and all positions. "Along û" measures only the injected direction (the whole-perturbation column tracks the rest). The LN-rule neuron shares leave out the norm's own term where it matters (blocks 29-30). This is one writer per family; whether the relay is the same in states where the directions are naturally active (at the writers' top firings) is untested.
+
+### Against 100 random size-matched neurons (2026-12-01)
+
+The comparisons above use one control per writer. The user asked whether the writers are real outliers or just the low end of a broad spread, so each writer was placed among 100 random neurons of its own block.
+
+**Method** (`runs/lens_blindspot/random_controls.py` → `random_controls.json`; figure by `plot_random.py`).
+- Pool: the block's neurons whose write size (act_top × ‖γ_post ⊙ W_down[:, n]‖) is within 0.5-2× the writer's, minus the 183 regulation-family neurons. Widened to 1/3-3× at L37 and 1/4-4× at L35 to get 100. Pools ran 123-4157 neurons; 100 were drawn (numpy seed 20261201).
+- Same first-order float32 forward as the depth profile (2 windows × 128 tokens, all positions from 1), batched with vmap. The run took 3.6 h on CPU.
+- Four metrics:
+  - half-life along û;
+  - what is left along û after block 60;
+  - the whole perturbation's size after block 60;
+  - output effect per unit write² (½ Var_p of the logit change, the first-order KL, at every 4th position).
+
+**Writer's value and percentile among the 100.** Percentile = share of the random neurons below the writer; for half-life, share that halve faster. Random median in brackets.
+
+| block | half-life (blocks) | left along û at 60 | perturbation at 60 | output effect | closest random ÷ writer (perturbation / output) |
+|---|---|---|---|---|---|
+| 29 | 3, 0% [7] | 0.05, 9% [0.12] | 0.95, **0%** [4.97] | 1.0e-6, **0%** [3.8e-5] | 2.8× / 9.5× |
+| 30 | 4, 0% [6] | 0.22, 98% [0.13] | 1.82, **0%** [4.95] | 4.8e-6, **0%** [3.8e-5] | 2.3× / 3.0× |
+| 35 | 1, 0% [5] | 0.06, 5% [0.14] | 0.69, **0%** [3.63] | 5.1e-7, **0%** [1.8e-5] | 2.4× / 7.7× |
+| 37 | 2, 2% [5] | 0.09, 17% [0.15] | 0.84, **0%** [3.45] | 1.0e-6, **0%** [1.7e-5] | 2.5× / 6.9× |
+| 39 | 2, 0% [4.5] | 0.11, 15% [0.15] | 1.26, **0%** [2.95] | 2.2e-6, **0%** [1.2e-5] | 1.9× / 3.1× |
+| 51 | 3, 0% [never] | 0.06, **0%** [0.93] | 0.29, **0%** [1.59] | 3.5e-8, **0%** [7.7e-7] | 4.9× / 16× |
+| 54 | 2, 0% [never] | 0.16, **0%** [1.02] | 0.30, **0%** [1.44] | 1.9e-8, **0%** [4.9e-7] | 4.4× / 15× |
+| 55 | 1, 0% [never] | 0.08, **0%** [1.01] | 0.20, **0%** [1.37] | 8.4e-9, **0%** [4.3e-7] | 4.7× / 19× |
+| 60 | — | — | — | 1.1e-7, 2% [3.6e-7] | — / 0.5× |
+
+- **At blocks 29-55 every writer lies outside the whole random distribution** on perturbation size and output effect. The closest of its 100 random neighbours has a 1.9-4.9× larger perturbation and a 3-19× larger output effect. No random neuron halves faster (a few tie; at L37 two are faster). These are outliers, not the low end of a spread.
+- **The earlier single controls were typical.** On perturbation size and output effect they sit at the 6th-94th percentile of the random set (mostly the middle), so the earlier 10-38× ratios were not inflated by the choice of control. Against the random medians the output ratio is 5.5-51×.
+- **"Left along û" does not separate them at mid depth**, as found in the corrected depth-profile reading. Writers sit at the 5th-17th percentile (98th at L30), because almost every write loses its own direction by block 60. At L29-39, though, what is left of a writer is still concentrated on û (left along û ÷ perturbation size 0.05-0.12 vs a random median of 0.02-0.05). It is damped where it was written, not rotated into other directions and grown. At blocks 51-55, ordinary writes pass intact (random median 0.93-1.02) and the writers keep 0.06-0.16.
+- **Block 60 is the exception.** With no blocks after it there is nothing to absorb the write, so only the output effect differs. The writer is at the 2nd percentile (3.4× below the median, two random neurons lower), which is what its null-space alignment alone gives.
+- **The most writer-like random neurons are partly hidden family members.** Two of the lowest-output random draws are regulated-direction writers ranked just below the top-3 cutoff used to define the family:
+  - L37:3528 (half-life 1, rank 14 for L37/38/39.amplify.0, |cos| 0.18-0.26);
+  - L55:7623 (rank 12-18 for L55/57.pushback.0-1 and L55.amplify.1-2, |cos| up to 0.46).
+  - Others, like L35:1065 (half-life 1, perturbation 1.65), are in no family list and are candidates for regulation neurons not yet named.
+
+![Each writer (star) against 100 random size-matched neurons of its block (grey) and the earlier single control (diamond): at blocks 29-55 the writers halve faster and have smaller perturbations and output effects than all 100](../figures/14-random-controls.svg)
+
+- **Caveats:**
+  - 2 windows × 128 tokens per neuron (the writer–random gaps are many times the spread, so this does not change the ranking).
+  - The pool excludes only the top-3 family writers, so a few random draws are family members under a looser definition; including them works against the writers.
+  - The metrics use unit writes, so they compare directions. Write size (at the + pole's act_top) only decides which neurons are compared.
 
 ## Not done yet
 
