@@ -180,6 +180,14 @@ The writers: L51:6232 0.94, L55:20795 0.94, L54:14643 0.93, L35:9267 0.92, L29:4
 
   Single neurons write directions of several adjacent blocks and of both sides (pushback and amplify), and the relays cross families: proper-names writes are partly erased by sentence-position neurons.
 
+  **"Late predictability" is a loose name** (checked 12-01 when the user asked whether October found a predictability pushback).
+  - October's family table ([page 06](06-closed-loop-regulation.md)) has predictability only on the amplified side. Its late pushbacks are "break (current token)" at L57-60 and unclear directions at L52-56.
+  - In the per-direction export, 7 of the 81 pushback directions have next-token entropy as their strongest correlate, all weak (|r| 0.25-0.32).
+  - The one this relay writes, L52.pushback.0, has held-out κ 0.032 ± 0.053: noise level.
+  - The solid ones sit in the last two blocks: L59.pushback.1 (held-out κ 0.23 ± 0.013; entropy is its only correlate), L59.pushback.2 (0.14) and L60.pushback.2 (0.32). The last two also move sentence ends strongly when pushed (−0.39 and −0.79 per 32 tokens), so they may belong to the break thermostat.
+  - L59.pushback.1 has no dominant writer neuron (best |cos| 0.26). It is not part of the relays studied here.
+  - So this relay is mainly the late unidentified pushbacks plus amplified predictability directions. A targeted test of L59.pushback.1 is open: steer it and follow next-token entropy over the continuation.
+
 **Circuit diagram:** [figures/14-regulation-circuits.html](../figures/14-regulation-circuits.html). Open it in a browser.
 - Made by `runs/lens_blindspot/draw_circuits.py` from `depth_profile.json`. It shows the three relays laid out by block, with each relay's edges also as a table.
 - An arrow runs from a writer to what erases its write. The number is the fraction of the write cancelled along its own direction: a neuron's LN-rule share, or for the norm and attention boxes the post-MLP-norm part or the attention total.
