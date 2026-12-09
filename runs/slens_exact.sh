@@ -17,11 +17,16 @@ ROOT=/home/bepis/prog/llm-tests
 L=$ROOT/lensfit
 LOGS=$ROOT/base-model-welfare/runs/lensfit_mid
 H=$ROOT/base-model-welfare/homeo
-MODEL=/home/bepis/prog/SimpleBot/models/GLM-4-32B-Base-32K.i1-Q4_K_S.gguf
+MODEL=${MODEL:-/home/bepis/prog/SimpleBot/models/GLM-4-32B-Base-32K.i1-Q4_K_S.gguf}
+[ -f "$MODEL" ] || MODEL=$ROOT/models/GLM-4-32B-Base-32K.i1-Q4_K_S.gguf  # the hard link (2026-12-08)
 BIN=$ROOT/llama.cpp/build-avx2/bin/jlens-fit
-TOK=$L/slens_windows.bin
+# NAME / TOK / N / EXTRA (more jlens-fit flags, e.g. --qk-norm-true) / DESC: set by runs/slens_qk.sh for later fits
+TOK=${TOK:-$L/slens_windows.bin}
 N=${N:-3882}
-NAME=slens_exact
+NAME=${NAME:-slens_exact}
+EXTRA=${EXTRA:-}
+DESC="${DESC:-exact trimmed S-lens (both sites) for the neuron catalog: up to $N windows of lensfit/slens_windows.bin (data/mixed_ids.bin minus 59 monster windows), open-ended until the deadline the user picks}"
+export NAME
 DL=$L/$NAME.deadline
 STOP=$L/$NAME.stop
 mkdir -p "$LOGS"
@@ -29,7 +34,7 @@ cd "$ROOT"
 log() { echo "=== $(date '+%F %T') $*"; }
 deadline() { [ -f "$DL" ] && date -d "$(cat "$DL")" +%s 2>/dev/null || echo 9999999999; }
 log "exact trimmed S-lens: up to $N windows, both GPUs, deadline file $DL"
-echo "$(date +%F),lens-fit,\"GLM-4-32B-Base-32K.i1-Q4_K_S.gguf\",\"none (informational): unperturbed teacher-forced forward passes plus forward-mode tangents (S-lens, exact basis probing) over rollout text; no steering, no generation\",0.000,0,$N,\"n/a\",0.000,\"exact trimmed S-lens (both sites) for the neuron catalog: up to $N windows of lensfit/slens_windows.bin (data/mixed_ids.bin minus 59 monster windows), open-ended until the user's deadline\"" >> "$ROOT/base-model-welfare/logs/welfare_log.csv"
+echo "$(date +%F),lens-fit,\"GLM-4-32B-Base-32K.i1-Q4_K_S.gguf\",\"none (informational): unperturbed teacher-forced forward passes plus forward-mode tangents (S-lens, exact basis probing) over rollout text; no steering, no generation\",0.000,0,$N,\"n/a\",0.000,\"$DESC\"" >> "$ROOT/base-model-welfare/logs/welfare_log.csv"
 rm -f "$STOP".*
 
 shard() { # s: one shard on GPU s, resuming from its checkpoint; up to 5 attempts; ends quietly once stopped
@@ -39,7 +44,7 @@ shard() { # s: one shard on GPU s, resuming from its checkpoint; up to 5 attempt
     IN=()
     [ -f "$out" ] && IN=(--in "$out")
     env CUDA_VISIBLE_DEVICES=$s "$BIN" -m "$MODEL" --tokens-file "$TOK" --chunk-len 128 --stride 128 --n-chunks "$N" \
-      --xpos --skip-first 16 --basis --mid --slens --dim-batch 64 --save-every "${SAVE_EVERY:-2}" --shard "$s/2" \
+      --xpos --skip-first 16 --basis --mid --slens --dim-batch 64 --save-every "${SAVE_EVERY:-2}" --shard "$s/2" $EXTRA \
       --out "$out" "${IN[@]}" >> "$LOGS/$NAME.s$s.log" 2>&1 &
     p=$!
     echo $p > "$L/$NAME.pid.$s"

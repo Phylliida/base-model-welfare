@@ -8,7 +8,7 @@ set -uo pipefail
 ROOT=/home/bepis/prog/llm-tests
 L=$ROOT/lensfit
 H=$ROOT/base-model-welfare/homeo
-NAME=slens_exact
+NAME=${NAME:-slens_exact}  # runs/slens_exact.sh exports it
 log() { echo "=== $(date '+%F %T') $*"; }
 if ps -eo args | command grep -q "^[^ ]*jlens-fit .*$NAME\.s[01]of2"; then log "a $NAME shard is still running; not finalizing"; exit 1; fi
 rm -f "$L"/$NAME.s?of2*.tmp
