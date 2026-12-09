@@ -53,8 +53,8 @@ def main():
                 if layer % 10 == 0 or layer == T:
                     print(f'  block {layer}: beta {beta:.3f}', flush=True)
             g.write(x.astype(np.float32).tobytes())
-        g.write(struct.pack('<I4iQ4i', TMAGIC, m['skip'], m['xpos'], T, m['n_tokens'], NOT_RESUMABLE, m['kind'], 0, 1,
-                            m['site']))
+        g.write(struct.pack('<I4iQ5i', TMAGIC, m['skip'], m['xpos'], T, m['n_tokens'], NOT_RESUMABLE, m['kind'], 0, 1,
+                            m['site'], m['rules']))
     os.replace(tmp, out)
     print(f'done -> {out}')
 

@@ -2,7 +2,7 @@
 """Add up .jlns lens accumulators fitted in parts (jlens-fit --shard i/n, one process per GPU) into one file.
 
 The files must be fits of the same estimator: same n_embd / n_layer and the same config trailer (skip_first, xpos,
-target_layer, n_tokens, lens kind, site: block outputs or MLP inputs). Sharded parts must be exactly the shards 0..n-1 of one n (each once). Matrices and
+target_layer, n_tokens, lens kind, site: block outputs or MLP inputs, rules: --qk-norm-true or not). Sharded parts must be exactly the shards 0..n-1 of one n (each once). Matrices and
 the probe / position counts are summed block by block (in float64, written as float32), so the result reads like a
 single fit; the trailer gets shard 0 of 1 and, as next_chunk, the window N the shards' coverage ends at: every window
 below N done by its shard and none at or above it (a finished fit: all of them). When the shards stopped at uneven
@@ -38,8 +38,9 @@ def read_meta(path):
     kind = struct.unpack('<i', t[28:32])[0] if len(t) >= 32 else -1
     shard, n_shards = struct.unpack('<2i', t[32:40]) if len(t) >= 40 else (0, 1)
     site = struct.unpack('<i', t[40:44])[0] if len(t) >= 44 else 0
+    rules = struct.unpack('<i', t[44:48])[0] if len(t) >= 48 else 0  # 1: jlens-fit --qk-norm-true
     return dict(ne=ne, nl=nl, n_probes=n_probes, n_pos=n_pos, skip=skip, xpos=xpos, target=target, n_tokens=n_tokens,
-                next_chunk=next_chunk, kind=kind, shard=shard, n_shards=n_shards, site=site)
+                next_chunk=next_chunk, kind=kind, shard=shard, n_shards=n_shards, site=site, rules=rules)
 
 
 def main():
@@ -47,7 +48,7 @@ def main():
         sys.exit(__doc__)
     out, ins = sys.argv[1], sys.argv[2:]
     metas = [read_meta(p) for p in ins]
-    keys = ('ne', 'nl', 'skip', 'xpos', 'target', 'n_tokens', 'kind', 'site')
+    keys = ('ne', 'nl', 'skip', 'xpos', 'target', 'n_tokens', 'kind', 'site', 'rules')
     for p, m in zip(ins[1:], metas[1:]):
         diff = [k for k in keys if m[k] != metas[0][k]]
         if diff:
@@ -92,8 +93,8 @@ def main():
                     sys.exit(f'non-finite values in block {layer} of {f.name}')
                 acc += a
             g.write(acc.astype(np.float32).tobytes())
-        g.write(struct.pack('<I4iQ4i', TMAGIC, m0['skip'], m0['xpos'], m0['target'], m0['n_tokens'],
-                            cover, m0['kind'], 0, 1, m0['site']))
+        g.write(struct.pack('<I4iQ5i', TMAGIC, m0['skip'], m0['xpos'], m0['target'], m0['n_tokens'],
+                            cover, m0['kind'], 0, 1, m0['site'], m0['rules']))
     for f in files:
         f.close()
     os.replace(tmp, out)
