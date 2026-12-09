@@ -21,7 +21,7 @@ mkdir -p "$D"
 cd "$ROOT"
 log() { echo "=== $(date '+%F %T') $*"; }
 [ -f "$M" ] || { log "model not found: $M"; exit 1; }
-pgrep -f "jlens-fit" > /dev/null && { log "a jlens-fit is running; refusing"; exit 1; }
+pgrep -x jlens-fit > /dev/null && { log "a jlens-fit is running; refusing"; exit 1; }
 
 log "building the window file"
 python3 -I - "$D" <<'EOF' || { echo "window file build failed"; exit 1; }
