@@ -62,6 +62,8 @@ Ordered by date. "Claimed" is what was said or written first; "corrected" is wha
 | 10-31 | Valence-call quotes as attributed in the notes | Aster asked the sampler question; Antra answered "necessary suffering" | [literature](09-literature-reviews.md) |
 | 11-11 | fc exploration error 0.15 at depth 1; plain finds more distinct first tokens | fc lumped each walker's tail into one candidate (fixed: stratified tail pieces); scoring used only the final population (fixed: score the visit history) | [persona](10-persona-slow-modes-and-exploration.md) |
 | 11-11 | The restarted lens server runs the new build | The pid file held the `nohup` wrapper's pid; the old binary kept serving; fixed by hand | [setup](01-setup.md) |
+| 12-11 | The model is "Zhipu's GLM-4 32B pretrained base model, 32k context variant" | It is arcee-ai's derivative of GLM-4-32B-Base-0414: continued pretraining at 32K, checkpoint merging, and distillation from the original base (data undisclosed); still a base model by its card | [setup](01-setup.md), any claim about "a pretrain-only model" |
+| 12-08 | "Our R-lens targets the final block" (said in session, then doubted) | True of the catalog's exact R-lenses (`rlens_mid_basis*`, `rlens_ext`: block 60); the served `rlens_rollout_mixed_v2` targets 59, the penultimate, as upstream's lens of record does (file trailers, checked 12-11) | [J-lens page](03-jlens-and-rlens.md), [literature §6](09-literature-reviews.md) |
 
 Also worth knowing: the memory note `homeostasis-research-goal.md` and early report versions carry some of the superseded statements above (for example VL1's "none for g_now"); the research notes mark corrections in place.
 

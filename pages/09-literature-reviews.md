@@ -260,6 +260,158 @@ What they concede:
   - the penultimate target (paper and neuron-lens §30). The served `rlens_rollout_mixed_v2` targets block 59, but the catalog's exact R-lenses (`rlens_mid_basis*`, `rlens_ext`) target block 60, the last, per their file trailers;
   - our q/k true-derivative rule (neuron-lens 0e2b6c8, [J-lens page](03-jlens-and-rlens.md)).
 
+## 7. Second-order sensitivity, quantization and the Fisher instrument (2026-12-11)
+
+**Why this review.** The lens blind-spot design ([page 15](15-lens-blind-spot-tests.md)) moved from prompt-pair patching to one instrument: the Fisher information of the model's own future text, pulled back to residual directions and neuron activations. The user noticed this resembles quantization work and asked for a review.
+
+**How it was done.** Four agents covered:
+- second-order sensitivity foundations;
+- LLM quantization and outliers, including a read of llama.cpp's imatrix source;
+- weak-activation removal;
+- prior work closest to the instrument.
+
+Each verified its citations against arXiv, proceedings or repo pages: 16, ~35, 30 and ~45 sources. Numbers are as the agents reported them. 2026 preprints were mostly read at abstract level.
+
+### Foundations: second-order saliency
+
+- **Optimal Brain Damage** (LeCun, Denker & Solla, NIPS 1989): saliency s_k = h_kk u_k²/2 under the diagonal, extremal and quadratic assumptions. Predicted and actual error agree up to about 30% of parameters deleted. Beyond that, off-diagonal and higher-order terms matter, "when larger-valued parameters are deleted".
+- **Optimal Brain Surgeon** (Hassibi & Stork, NIPS 1992): the full inverse Hessian with a compensating update. Hessians were "strongly non-diagonal" in every problem they tried, so OBD removes the wrong weights.
+- **Taylor and Fisher pruning on activations:**
+  - Molchanov et al. ICLR 2017 (1611.06440): Spearman 0.58-0.81 against true removal per layer.
+  - Molchanov et al. CVPR 2019 (1906.10771): (g·w)², Spearman >0.93 against the oracle; second order barely beats first.
+  - **Theis et al. 2018 (1801.05787, arXiv only): Δ_k = (1/2N) Σ_n (Σ a·∂log Q/∂a)²**, derived as a second-order expansion of KL. This is our per-neuron saliency, and the score itself is not new. Their main text swaps in data labels (empirical Fisher); their supplement does not.
+- **K-FAC** (Martens & Grosse, ICML 2015): a layer's Fisher ≈ E[ā āᵀ] ⊗ E[g gᵀ], uncentred second moments, with y sampled from the model. Footnote 3 warns against training targets. Our Σ_L and G_L are these two factors at the residual.
+- **EigenDamage** (Wang et al., ICML 2019): pruning in the Kronecker-factored eigenbasis beats channel-level OBD in most settings, e.g. 65.7 vs 59.5 on ResNet32/CIFAR-100 at 90%. It ties or loses on some VGG cases. This is evidence that importance is not always best captured in the neuron basis.
+- **Kunstner, Hennig & Balles, NeurIPS 2019 (1905.12558), and Martens 2020 (JMLR):**
+  - The empirical Fisher is not a Monte Carlo estimate of the Fisher and can be "arbitrarily wrong" even at the optimum. One sample with labels drawn from the model is unbiased at the same cost.
+  - KL(P_{θ+d} ‖ P_θ) = ½ dᵀ F d + O(d³), so the geometry holds only for small steps.
+- **Papyan, ICML 2019 and JMLR 2020:** the Gauss-Newton matrix splits into a mean / class-mean part, which holds the outlier eigenvalues, and a within-class part, which forms the bulk. A globally factored K-FAC "drastically misaligns" the outliers when activations and errors covary across classes; per-class factors (CFAC) fix it.
+- **HAWQ** (top eigenvalue, ICCV 2019) and **HAWQ-V2** (Hutchinson trace, NeurIPS 2020): an equal top eigenvalue can hide a very different trace.
+- **Failure modes of local approximations:**
+  - AtP* (Kramár et al. 2024): attention saturation; direct and indirect effects cancelling.
+  - Janiak et al. 2024 (2409.17113): the residual stream has stable regions, flat inside and sharp at the edges.
+  - Laurent et al. 2020.
+- **Fisher merging** (Matena & Raffel, NeurIPS 2022): a precedent for one-sample true Fisher on language models.
+
+### LLM quantization and outliers
+
+**Layer-local vs output-sensitivity weighting:**
+- GPTQ (ICLR 2023) and Optimal Brain Compression (NeurIPS 2022) weight error by H = 2XXᵀ, the uncentred second moment of the layer's own inputs. AWQ (MLSys 2024) picks salient channels by mean activation size.
+- BRECQ (2102.05426) weights each block's output by a diagonal Fisher of the loss. Its code differs: |g|+1 on KL gradients.
+- SqueezeLLM (ICML 2024) uses diagonal Fisher. Its appendix D.4 is the one direct comparison found: Fisher weighting beats activation-size weighting by up to ~0.3 perplexity at 3 bits.
+- Two newer papers say outright that the layer-local proxy is poor:
+  - Toftrup, …, Nagel (2610.40345, preprint): local error correlates "weakly" with per-layer KL, output-Fisher-weighted error "more strongly", using a model-sampled Fisher.
+  - YAQA (Tseng, Sun & De Sa, ICML 2026, 2505.22988): about 30% less output error than GPTQ.
+
+**llama.cpp's imatrix** (local source, `tools/imatrix/imatrix.cpp`):
+- It accumulates exactly `Σ x_j²` per input column of each matmul, plus a token count. That is the diagonal of the uncentred second moment, with no gradients.
+- Q4_K uses it as per-weight importance `qw·sqrt(σ² + x²)` when choosing each 32-weight sub-block's scale and min (`ggml-quants.c`). Rounding stays round-to-nearest, so every weight still gets 4 bits.
+- Q4_K_S keeps `attn_v` in the first 4 blocks and `ffn_down` in the first n_layer/8 blocks at Q5_K; the output matrix is Q6_K without imatrix.
+- "i1" is mradermacher's own recipe: ~160k tokens of semi-random story fragments plus kalomaze's `groups_merged.txt`, unpublished.
+- **For `ffn_down` this is per-neuron activation energy, so our quant protects "how much it fires", not "how much downstream listens".**
+
+**Outliers, and what they are said to do:**
+- LLM.int8() (NeurIPS 2022): ~6 outlier dimensions; zeroing them halves top-1 probability.
+- Massive activations (Sun et al., COLM 2024): fixed bias-like terms that act as implicit attention bias. Zeroing them is fatal; setting them to their mean is harmless.
+- Super weight (Yu et al. 2411.07191): a handful of early `down_proj` weights create the massive activation, and they **suppress stopword likelihood**. Removing them makes stopwords 2-5× likelier. This is the closest published match to neuron-lens's "frequency axis".
+- Puccetti et al. (Findings EMNLP 2022): outlier dimensions track pretraining token frequency, in BERT and RoBERTa only.
+- Bondarenko et al. (NeurIPS 2023): outliers come from heads parking attention on delimiters to do nothing; clipped softmax or gated attention removes them.
+- Qiu et al. (Qwen, NeurIPS 2025 best paper, 2505.06708): gated attention *reduces* sinks (first-token attention 46.7% → 4.8%) and massive activations (1053 → 94).
+- Kovaleva et al. (Findings ACL 2021): BERT's outliers are LayerNorm *parameters*.
+- **"Which the Eye Fears"** (Mukhopadhyay et al. 2609.35630, preprint): blocks ignore the massive-activation coordinates when reading but keep writing them, and the model "actively maintains this read-blindness". This is high energy with low listening, the inverse of a dark direction.
+
+**Symmetries:**
+- SmoothQuant: per-channel rescaling folded into neighbouring weights.
+- QuaRot and SpinQuant: orthogonal residual rotations with RMSNorm gains folded in. Exact in full precision, yet random rotations differ by up to 13 points once quantized.
+- QuIP and QuIP#: incoherence.
+- Elhage et al. 2023: privileged bases, blamed provisionally on Adam.
+
+These are the symmetry neuron-lens's metric (§29) corrects for. Our K-quants are not rotated, so quantization noise is aligned with coordinates while the Fisher instrument is basis-free.
+
+**Damage beyond perplexity:**
+- Accuracy flips cancel out in benchmark scores (Dutta et al., NeurIPS 2024).
+- 4-bit lowers confidence mostly where the model was already unsure (Proskurina et al. 2024).
+- Non-Latin scripts and long context suffer more (Marchisio 2024; Mekala 2025).
+- Weight-only 4-bit is near-lossless on reasoning (Liu et al., COLM 2025).
+- Which inputs break is consistent across methods and predicted by residual magnitude (Chang et al., EMNLP 2025).
+- Only 51% of active SAE features survive INT6 while perplexity improves (Duan, 2606.03002).
+
+### Weak-activation removal (activation sparsity)
+
+- **TEAL** (ICLR 2025, 2408.14690):
+  - One threshold per matrix on the inputs of all 7 matmuls. ~25% near-lossless; at 50%, Llama-3-8B perplexity goes 5.87 → 6.67.
+  - **GSM8K falls first (49.8 → 38.1), PiQA barely moves.** Llama-3 degrades more than Llama-2; 70B tolerates more.
+- **CATS** (COLM 2024): per-MLP thresholds on |SiLU(gate)|; 50% within 1-2 points, 90% collapses.
+- **CHESS** (2409.01366): **per-neuron thresholds** t/E|up_i|. |up| is stable within a channel but varies widely between channels. The closest existing per-neuron normalization.
+- **R-Sparse** (ICLR 2025): small input channels act as "data-dependent bias", a low-rank collective signal (stable rank ~400). Weak firings may matter jointly when no single one does.
+- **Deja Vu** (ICML 2023): 75% MLP sparsity on OPT with no loss; BLOOM (GELU) tolerates only 30%.
+- **Trained sparsity:**
+  - ReLU strikes back (ICLR 2024) and ProSparse.
+  - Turbo Sparse: dReLU zeroes three sign quadrants, including Goodfire's Q3, with matched quality after retraining. So Q3 is dispensable in principle, which says nothing about a trained SwiGLU model.
+- **Sirius** (NeurIPS 2024): at 50%, GSM8K-CoT 0.755 → 0.587; "the more well-trained the model is, the more [contextual sparsity] degradation". Errors are a few pivotal tokens that propagate, and the sparse model is confidently wrong.
+- **Sparsing law** (2411.02335): SiLU models get *denser* with more training data; ReLU models get sparser.
+- **Neuron importance:**
+  - Magnitude fails on small models; gradient × output works (2406.06562).
+  - Wanda (ICLR 2024): |W|·‖X‖.
+  - LLM-Pruner (NeurIPS 2023): Taylor plus a Fisher second-order term. First and last layers are most sensitive.
+- **SwiGLU sign structure:**
+  - GLUScope (2602.23826) and Gerstner & Schütze (2505.17936): weakly negative gate values flip a neuron's role, shown qualitatively.
+  - Confidence regulation neurons (Stolfo et al., NeurIPS 2024).
+- **Dose-response:**
+  - Knowledge neurons (ACL 2022) sample 20 dose levels but report only the integral.
+  - "Leverage Is Not Reach" (2606.19831, single author, preprint): single-neuron steering saturates, and local gradients "predict control backwards" for real controllers.
+- **Novelty:** no paper found bins per-neuron gradient sensitivity by activation level, or classifies LLM neurons as detectors vs dials.
+
+### The closest prior work, and what is new
+
+**Partial overlaps:**
+- **Mudarisov, Burtsev, Petrova & State, "Predictive Geometry of Hidden Trajectories in Transformers"** (2609.37717, preprint). Each layer's loss-to-go curvature is a pullback Fisher on hidden states, from the model's own distribution and averaged over examples and positions. Its spectrum separates output-sensitive from prediction-null directions. **This is our G_L at horizon 1, without the lens comparison**; ours should be presented as its horizon extension.
+- **Ostrow, Qian, Liu & Fiete, "A Mathematical Theory of the Jacobian Lens"** (2610.31955). The J-lens favours coherent finite-time Lyapunov modes. A context-coherence factor ρ_c(v) = ‖E_c G_c v‖ / E_c‖G_c v‖ splits J into shared modes plus a per-context remainder. They suggest minimizing ρ_c to find incoherent information, but use no Fisher weighting and don't measure what the lens misses.
+- **Yan et al., "Short Horizons and Sparse Concepts"** (2608.25347). The averaged Jacobian equals the least-squares slope of future final states on h, but only for Gaussian h (Stein). The bias splits into nonlinear and non-Gaussian terms. Jacobian energy sits about one token ahead. Euclidean, not Fisher.
+- **Tuned lens causal basis extraction** (Belrose et al. 2023): checks lens-chosen directions against the model's sensitivity at next-token horizon.
+- **Hydra effect** (McGrath et al. 2023) and **self-repair** (Rushing & Nanda, ICML 2024): unembedding-based direct effects disagree with total effects in most layers; downstream compensation restores ~70% in middle layers.
+- **Merullo et al. 2025** (2510.24256): K-FAC eigenbasis with model-sampled labels, applied to MLP weights. Removing low-curvature components suppresses memorization.
+
+**Adjacent:**
+- FishBack (2605.17231): per-context pullback Fisher for steering.
+- Park et al. (ICML 2024 and 2026): causal inner product; softmax information geometry.
+- Cancedda (ACL 2024): dark signals implement attention sinking.
+- Engels et al. (TMLR 2025): SAE dark matter.
+- Nadaf (2604.02608): function vectors steer where no lens decodes.
+- Role-filler binding outside the workspace (2611.19176).
+- RelP (2508.21258).
+- Forking paths (ICLR 2025) and thought anchors (2025): black-box resampling.
+- Steepest paths first (2611.39758): trajectory Fisher from self-sampled rollouts, in *parameter* space.
+- McKenzie et al. (2602.06941): endogenous resistance to steering.
+
+**Not found anywhere:**
+1. A hidden-state Fisher over multi-token futures sampled from the model.
+2. Using it as a metric-correct ceiling on *any* context-independent lens: the best fixed map, its residual, and a per-layer blind fraction under the natural covariance.
+3. Per-direction R² and top blind directions compared with null-space and entropy-neuron structure.
+4. Listening curves by activation level on a base model.
+
+Five or more Fisher-pullback or J-lens-theory preprints appeared in Sep-Dec 2026, so the risk of being scooped is real.
+
+### Corrections to the session's own claims
+
+- HAWQ v1 used the top eigenvalue; Hutchinson's trace is HAWQ-V2.
+- K-FAC factors and XXᵀ are uncentred second moments, not covariances. Centred matches mean-ablation; uncentred matches zero-ablation.
+- The squared-gradient score on activations is Theis's Fisher pruning, not OBD (which scores weights).
+- Gated attention reduces sinks rather than removing them.
+- Kovaleva's outliers are LayerNorm parameters, not activations.
+- **The model's provenance:** an arcee-ai derivative, not Zhipu's original base ([setup](01-setup.md), [corrections](13-dead-ends-corrections-open-questions.md)).
+
+### What it changes for the design (folded into [page 15](15-lens-blind-spot-tests.md))
+
+- **Strict sampling.** G_L is the exact KL Hessian only for T = 1, untruncated ancestral rollouts. No top-p, top-k, min_p or repetition penalty, since any of them breaks E[g] = 0.
+- **The best fixed lens is analytically a Fisher-weighted J-lens.** Each step's score has zero conditional mean, so cross terms vanish. G_L = Σ_{t′} E[J̃ᵀ F_{t′} J̃], and the OLS map is [Σ E(J̃ᵀ F)][Σ E F]⁻¹. Its residual is the Fisher-weighted scatter of per-context Jacobians, which makes Ostrow's ρ_c a measured quantity and fixes the metric in Yan's framing.
+- **Validity range.** Second order holds for small perturbations and fails for large-valued deletions, joint deletions, saturated attention, cancellation and plateau edges. Validate on finite pushes stratified by activation bin, and check "blind" directions for being merely locally flat.
+- **Saliency.** Per-firing scores are diagonal and don't add. Ablating a neuron everywhere costs (Σ_t a_t g_t)², so square per rollout before averaging, and treat neurons and directions jointly where it matters.
+- **Spectrum.** Expect the lens to own G_L's outlier eigenvalues and the blind part to sit in the bulk (Papyan), so report fractions of the full trace. Compute the factored tr(Σ G) and the unfactored E[(δhᵀ r)²], plus versions conditioned on context clusters.
+- **Heavy tails.** Expect them (J-lens paper; pure ancestral base-model rollouts degenerate). Report robust estimators and per-context-type breakdowns.
+- **Neurons.** Measure activation as the gate × up product, give Q3 its own bin, and ablate weak bins jointly too (R-Sparse). Use TEAL and CHESS thresholds as baselines.
+- **Quantization confound.** The i1 quant protects activation energy, so a low-energy, high-Fisher artifact would look like a dark-sector effect. The check would be Q8_0 (~35 GB, no imatrix variant), plus a static Q4 to separate the imatrix from bit width. A dark-sector claim should survive on Q8_0. Whether to run it is the user's call: a Q8 robustness check was dropped on 2026-10-14 ([setup](01-setup.md)).
+
 ## Smaller literature checks
 
 - **Causal interpretation of directions** (2026-10-20, [regulation](06-closed-loop-regulation.md)): Gur-Arieh et al. 2025 (2501.08319), Arad, Mueller & Belinkov 2025 (2505.20063), SAEScientist-Bench 2026 (2609.09113), Paulo et al. ICML 2025 (2410.13928, delphi), Ferrando et al. CVPR 2026 (2603.22593), Geiger et al. (2303.02536, DAS), Grant et al. ICLR 2026 (2511.04638); less suited: Patchscopes, Activation Oracles, AxBench.

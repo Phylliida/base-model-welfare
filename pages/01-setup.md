@@ -8,8 +8,8 @@ Everything in this project runs on one machine in the user's workspace, `~/prog/
 
 | | |
 |---|---|
-| Model | GLM-4-32B-Base-32K (Zhipu's GLM-4 32B pretrained base model, 32k context variant), no instruction tuning |
-| File | `GLM-4-32B-Base-32K.i1-Q4_K_S.gguf` (imatrix Q4_K_S, 18.7 GB), in `~/prog/SimpleBot/models/` (outside llm-tests; it predates the project) |
+| Model | GLM-4-32B-Base-32K: arcee-ai's derivative of Zhipu's GLM-4-32B-Base-0414, made by continued pretraining at 32K context, iterative checkpoint merging, and distillation from the original short-context base to recover short-task skills (per its model card, checked 2026-12-11; the continued-pretraining and distillation data are not disclosed). No instruction tuning, chat data or RL is mentioned. |
+| File | `GLM-4-32B-Base-32K.i1-Q4_K_S.gguf` (imatrix Q4_K_S, 18.7 GB), in `~/prog/SimpleBot/models/` (outside llm-tests; it predates the project); hard-linked at `llm-tests/models/` since 2026-12-08 so sandboxed sessions can read it. "i1" is mradermacher's own imatrix recipe: a per-column E[x²] from ~160k tokens of story fragments and general text, which only steers the choice of block scales ([literature §7](09-literature-reviews.md)). |
 | Shape | 61 blocks, n_embd 6144, 48 query heads / 2 KV heads, n_ff 23040, vocab 151,343; untied output matrix (Q6_K head); input and output token spaces are near-orthogonal (measured \|cos\| <= 0.02, [persona page](10-persona-slow-modes-and-exploration.md)) |
 | Tokenizer | GPT-2 style byte-level BPE, no BOS added. `<\|endoftext|>` (id 151329) is both eos and bos; `[gMASK]` = 151331, `<sop>` = 151333. The Llama-3 markers `<\|begin_of_text\|>` / `<\|end_of_text\|>` are not special here: GLM tokenizes each as 7 ordinary tokens, and the model writes them as text at document boundaries |
 | Residual scale | mean \|h\| per layer: L27 78.6, L32 ~120, L40 ~257, L43 ~318-328, L44 ~354-358, L59 ~1237. The mean layer-40 state has norm 209 (of 258) and is dominated by massive-activation coordinates 4053 (+165), 5538 (+93), 1980 (-64) |
