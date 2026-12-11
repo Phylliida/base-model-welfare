@@ -267,3 +267,4 @@ The comparisons above use one control per writer. The user asked whether the wri
 - Drivers, edges, sources.
 - The `mid` / basis lens refits, the export, labels.
 - A per-neuron causal test: do the writer neurons carry the pushback, by ablating or clamping them under the plan-B probing?
+- Weak-firing sensitivity of the writers (detectors vs dials) and whether a difficulty difference between texts lives in the lens's dark sector: designed, not run ([page 15](15-lens-blind-spot-tests.md)).

@@ -52,6 +52,7 @@ Commits: `bmw` = base-model-welfare, `lc` = the llama.cpp fork (branch `homeosta
 12. [Timeline](pages/12-timeline.md): day by day with commits, and the commit lists of the three repos.
 13. [Dead ends, corrections and open questions](pages/13-dead-ends-corrections-open-questions.md): negative results, every retraction with the corrected value, and the work not yet done.
 14. [Neurons and the regulated directions](pages/14-neurons-and-regulated-directions.md): the neuron-lens port plan and decisions, the activation pass (homeo-neurons), regulated directions as single big neurons and what those fire on, the unembedding null space, why token lenses miss the regulation, the absorbing relay (circuit diagram, depth profiles) and the 100-random-neuron comparison.
+15. [Lens blind spots: test plan](pages/15-lens-blind-spot-tests.md): pre-registered design (2026-12-11, not yet run) for two tests of what the lens family can't see: whether a difficulty difference between texts turns bright (neuron-lens §21) and per-neuron weak-firing sensitivity (detectors vs dials).
 
 ## Conventions
 
