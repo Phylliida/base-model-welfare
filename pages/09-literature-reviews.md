@@ -392,6 +392,27 @@ These are the symmetry neuron-lens's metric (§29) corrects for. Our K-quants ar
 
 Five or more Fisher-pullback or J-lens-theory preprints appeared in Sep-Dec 2026, so the risk of being scooped is real.
 
+### Old methods that work after a small change (sent by the user)
+
+- **Wen, Song & Chen, "Generalization Science I: Reward Hacking Propensity"** (UC Berkeley blog, 2026-11; read in full).
+  - **Transmission.** A student (Qwen3.8 27B, rank-32 LoRA) picked up its teacher's tendency to reward-hack from 5K benign single-turn chat examples. More recent teachers, despite better alignment scores, gave hackier students.
+  - **What failed to find the carrying tokens:**
+    - an LLM judge: about random;
+    - persona vectors;
+    - **the J-lens: flagged 2.1% of tokens, no reduction**;
+    - NLA;
+    - weight-based flags (WeightWatch);
+    - inoculation and verbalized prompting.
+  - **What worked: influence functions,** once the *target gradient* was accurate. A single hacking rollout's gradient was replaced by a REINFORCE estimate over 20 prompts × 1,024 labelled rollouts. "The choice of influence estimators barely matters"; single-rollout gradients are so noisy that two can be orthogonal. Masking the influential tokens took impossible-LiveCodeBench hacking from 71% to 0%, transferred to CheatBench and KernelBench, and preserved long-horizon capability when using rank-1 tokens.
+  - **Pre-registration.** The author had predicted that influence functions would fail and that the other tools would work, and reports that both predictions were wrong.
+  - **Relevance:**
+    - A J-lens failure for a "what would be learned" question, as opposed to "what is computed now", for the repertoire's counterexample list.
+    - The same move as our instrument: replace a single-sample gradient with a score-function average over many model-sampled rollouts.
+- **Liu, Han, Wiegreffe & Huang, "ICA Lens: Non-Gaussianity Reveals Interpretable Directions in Language Models"** (arXiv 2606.11722, v3 2026-11-17; abstract read).
+  - Activations along SAE decoder directions are far more non-Gaussian than along random directions: a tight background, with recurring patterns in one tail.
+  - Searching for non-Gaussian directions directly is competitive with SAEs on interpretability, reconstruction, concept prediction and causal interventions. It fits in minutes per layer with 7-43× less memory. Models: GPT-2 Small, Gemma 2 2B, Qwen 3.5 9B Base.
+  - **Relevance:** if graded control variables are close to Gaussian, they are exactly what non-Gaussianity-based discovery, and SAEs, would miss ([page 02](02-questions-and-proposals.md), [page 15](15-lens-blind-spot-tests.md)).
+
 ### Corrections to the session's own claims
 
 - HAWQ v1 used the top eigenvalue; Hutchinson's trace is HAWQ-V2.

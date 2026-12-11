@@ -12,6 +12,16 @@
 
 The user asked for something more principled. The answer is one instrument defined by the model itself, from which every quantity below follows.
 
+## Framing: a repertoire with a shared score
+
+From the user's view of what interpretability is for ([page 02](02-questions-and-proposals.md)):
+- **Lenses as hypotheses.** Each lens or featurizer is a hypothesis about a form the computation takes, and different functionality probably needs different lenses.
+- **A shared score.** The instrument below is the common score for the repertoire: each lens reports its Fisher coverage on a stated context distribution, at a stated size.
+- **Counterexamples.** High-sensitivity structure that no lens covers is the counterexample list that motivates the next one.
+- **Two outputs serve this directly:**
+  - the coverage-vs-size curve for the lens family (below);
+  - a non-Gaussianity check of the blind directions, testing the prediction that the toolkit as a whole misses graded control variables.
+
 ## The instrument
 
 **Rollouts.** Pure ancestral samples of GLM: temperature 1, no truncation, `min_p 0`, no repetition penalty. Every token after the prompt is a sample from the model.
@@ -64,6 +74,8 @@ R_L is the Fisher-weighted scatter of per-context Jacobians around their mean, w
 - **Per-direction R²** = 1 − vᵀR_L v / vᵀG_L v for every named direction: the 183 regulated directions, the difficulty and value probes, each writer's write, the massive-activation / frequency direction, and random controls.
 - **Top blind directions**, from the generalized eigenproblem Σ_L^{1/2} R_L Σ_L^{1/2}. Then characterize them: correlation with next-token entropy, the difficulty probe, the regulated directions, W_U's null space (`null_share`), token frequency. If the model's most important lens-invisible degrees of freedom turn out to track control variables, the demonstration has *emerged* rather than been assumed.
 - **Lens-underestimate spectrum:** generalized eigenvalues of (G_L, lens-predicted sensitivity). The worst cases test neuron-lens §21's "the dark part of the difference changes nothing" across all directions at once.
+- **Coverage vs size:** cluster contexts (k-means on residual statistics, k = 1, 2, 4, …, 64). Fit one Fisher-weighted lens per cluster and plot held-out coverage 1 − tr(Σ R)/tr(Σ G) against k. A steep rise means a few lenses capture the computation; a flat curve means it is genuinely context-specific and needs a different kind of description.
+- **Non-Gaussianity of the blind directions:** excess kurtosis and negentropy of the residual projected on each top blind direction and each regulated direction, against random directions and SAE-like heavy-tailed controls. Prediction: blind and regulated directions are closer to Gaussian, i.e. dials, which tools that select for heavy tails would miss.
 - **Horizon curves:** every quantity at horizons 1, 2-8, 9-32 and 33+ (target masks; a handful of backward passes per window). Bin positions by tokens remaining for the cumulative curve, and vary window length so horizon isn't tied to context length.
 
 **Validation.** On the top ~20 blind directions and ~20 lens-visible controls, push by finite amounts (0.25-2× natural std) through the float32 forward (`homeo/neuronlens/torch_glm.py`). Compare true KL with ½ vᵀGv. A "blind" direction that fails this may only be locally flat (Janiak et al. 2024); it is reported, not counted. Single-neuron and small-direction effects need the float32 forward, because llama.cpp's 8-bit matmul rounding floor is ~2.4e-3 KL ([page 14](14-neurons-and-regulated-directions.md)).

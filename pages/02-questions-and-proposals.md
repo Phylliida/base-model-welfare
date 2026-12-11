@@ -81,3 +81,24 @@ Results write-ups, for reference: "Surprise and Steering in GLM-4" (https://clau
 ## The user's writeup "Base Model Wellbeing"
 
 A LaTeX draft (`Base_Model_Wellbeing-1.pdf`, 7 pages, dated 2026-10-22; page images in `Base_Model_Wellbeing-1_pages/`). Section 1 "Difficulty Prediction" asks whether "high loss corresponds to suffering and low loss to wellbeing (or possibly some difference in expected loss vs actual loss)" and reports the rollout-probe results: the difficulty table by text type, the baseline ladder, per-layer R² charts, past difficulty, decoded statistics and probe-similarity matrices. Its open questions: steering these probes, "lots of looming to see what difficulty corresponds to", "temporal difference looming". Section 2 "Homeostasis" is a stub ("a modification of the J-Lens that etc. etc. todo"). Every number in section 1 is reproduced by `base-model-welfare/writeup_experiments/` (step 05). The literature reviews advised dropping or reframing "high loss = suffering" (the phrase loop has the lowest difficulty: the dark-room problem) and making a base-native coupling test the headline ([literature](09-literature-reviews.md)).
+
+## What we want from interpretability (the user, 2026-12-11)
+
+Raised while designing the lens blind-spot tests ([page 15](15-lens-blind-spot-tests.md)), as the motivation that should drive them.
+
+**The user's framing:**
+- **Complete isn't interpretable.** The weights and architecture are already a full mechanistic description, yet nobody calls them interpretable. Distilling the model into a huge decision tree would be more readable in form, but its size could make it less interpretable in practice.
+- **Two things people want:**
+  1. To be able to build a circuit by hand that does something inside an LLM, implemented the way LLMs implement it. A high bar.
+  2. Ideally, given a specific task, to distill a tiny description that captures most of the computation at a high level: a circuit, transformed representations, or similar.
+- **Small tweaks matter.** Methods thought not to work sometimes work after a small change: influence functions with an accurate target gradient, ICA for interpretable directions ([literature §7](09-literature-reviews.md)).
+- **A repertoire of lenses.** Different functionality probably needs different lenses. The work should build a repertoire of them, plus counterexamples where they fail, to motivate the next ones.
+
+**Claude's additions:**
+- **Three properties at once.** "Interpretable" seems to need a description that is faithful, short, and in concepts the reader already has. Goal 2 is a trade-off between size and faithfulness, i.e. a rate-distortion problem. Goal 1 has a precedent: Distill's "Curve Circuits" (Cammarata et al. 2021) rebuilt curve detectors from hand-set weights.
+- **Fisher measures faithfulness, not size.** The Fisher instrument gives a canonical faithfulness score: the share of the model's own sensitivity on a task distribution that a description accounts for. Coverage alone is meaningless without size, since a per-context Jacobian covers 100% and is as large as the model.
+  - For lenses the size axis is concrete: one fixed lens, then k lenses for k context clusters, then one per context.
+  - Coverage as a function of k is a rate-distortion curve. A steep rise means a few lenses capture the computation. A flat curve means the computation is context-specific and needs a different *kind* of description.
+- **A shared score keeps the repertoire honest.** Without one, it invites lens shopping: picking whichever lens tells the wanted story. So each lens reports its Fisher coverage on a stated distribution at a stated size, and high-sensitivity structure that no lens covers becomes the counterexample list.
+- **A predicted blind spot for the whole toolkit.** Nearly every discovery method selects for sparse, heavy-tailed, token-readable structure: SAEs, ICA (non-Gaussianity by construction), top-activation neuron labels, J-lens top tokens. A graded control variable (a "dial") is closer to Gaussian, so the whole toolkit would miss it together.
+- **Horizon caveat.** Output Fisher favours computation that changes output. Welfare-relevant internal states may matter mainly through regulation, which shows only at longer horizons, so a horizon-1 coverage map would understate them.
