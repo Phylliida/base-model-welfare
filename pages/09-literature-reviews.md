@@ -112,9 +112,157 @@ Four pieces the user sent; full text downloaded and read (`scratchpad/web_*`; fi
   - the gate-open sign rule, to compare with neuron-lens's `neg_lobe`.
 - **Naming:** Part 1 cites a separate "R-lens: Making J-lens More Faithful on Early Layers" (Blank, Bhatia, Nanda 2026). It is not yet checked against neuron-lens's R-lens, which we use.
 
+## 6. The J-lens, the neuron basis, and what neuron-lens claims (2026-12-11)
+
+Six sources the user pointed to while asking a design question: can we build a test that clearly shows a behaviour the model depends on but the J-lens is functionally blind to? Difficulty neurons were the candidate. The user asked to read the motivating work in full first.
+
+How they were read:
+- Five web pieces were read by subagents through WebFetch, using the pages' Markdown exports where the HTML reader cut off. Figures and interactive elements were not seen.
+- Not read: the already-clean PDF (its `essay.md` was read in full instead), the second half of Goodfire's "Interpreting Language Model Parameters" companion, and most of the expert-commentary PDF.
+- The neuron-lens repo was read at `origin/main`. Its key quotes below were checked against the source. The other numbers are as the agents reported them.
+
+**Gurnee, Sofroniew, … Batson, Lindsey, "Verbalizable Representations Form a Global Workspace in Language Models"** (Anthropic, transformer-circuits.pub, 2026-07-06; code `anthropics/jacobian-lens`). The J-lens's origin; its definition is on the [J-lens page](03-jlens-and-rlens.md).
+
+The thesis:
+- A privileged set of representations is "available for report, modulation, and flexible internal reasoning, atop a much larger volume of automatic processing".
+- They searched for verbalizability alone and found the other workspace properties came with it.
+- They take no position on phenomenal consciousness.
+
+The lens:
+- J_ℓ = E[∂h_final,t′ / ∂h_ℓ,t] over prompts, sources t and targets t′ ≥ t, fitted on 1,000 pretraining-like prompts of 128 tokens. It already beats the logit and tuned lenses with 10 prompts.
+- Averaging is deliberate. A one-prompt Jacobian "conflates the model's general disposition to verbalize a given concept, and the particular use to which that concept is being put".
+- The J-space is the set of sparse non-negative combinations of k ≤ 25 lens vectors, found by gradient pursuit. A state's distance to it splits the state into a J-space part and a remainder.
+
+Conventions that matter for our port:
+- The reference code sums over targets t′ rather than averaging.
+- It skips source positions below 16 as sinks. We do the same.
+- The paper differentiates the penultimate layer, while the code defaults to the last.
+
+Results (Claude Sonnet 4.5; Haiku, Opus 4.5 and 4.6 as checks):
+- The J-lens beats the logit and tuned lenses on six intermediate-concept datasets. It is the worst next-token predictor, "a feature rather than a defect".
+- Swaps flip reports 88% of the time with pure lens vectors, 59% with the J-space part and 5% with the remainder.
+- MLP gain on J vectors is about 10× in the workspace band, L38-L92 of 100. Occupancy is about 25 vectors, at most 10% excess variance.
+- Ablating the J-space takes multi-hop accuracy to about 0, while MMLU, SQuAD, sentiment and CoLA are about unchanged.
+
+Their limits, which are ours too:
+- Single-token vocabulary: concepts that "map to tokens much more diffusely" may be unreadable "even if the model represents them as a single direction".
+- Some readouts are uninterpretable at some positions and layers, not characterized.
+- They can't tell whether the noisy early third is the model or the lens.
+- The lens trades "exactness on any one prompt for a fixed, context-independent map".
+- Some information is used outside the J-space:
+  - line-wrap counting, with no number tokens in the lens and no effect from swaps;
+  - Spanish continuation, untouched by a Spanish→French swap;
+  - a past-tense probe that moves 6 SD while "past" stays low;
+  - bookkeeping SAE features, such as loop variables and citation digits, whose readouts are "unrelated to the feature's apparent meaning".
+  - In their words, these computations "route through the J-space only in the context of explicit report and flexible inference".
+
+Base models:
+- "The J-space is present and load-bearing in a base model before any RLHF". This rests on readouts; no base-model ablation was found.
+- The base model's workspace lacks the Assistant's point of view. Reactions on user tokens and self-monitoring signals ("disclaimer", "BUT" on preference violation, "fail*"/"damn" when suppression fails: 93%/82% post-trained vs 17%/30% base) appear mainly in the post-trained model.
+- They offer the base model as "a stable, inspectable instance" of a workspace without a self.
+
+Anthropic's summary post ("A global workspace in language models", 2026-07-06, tagged *Model welfare*) adds:
+- On the user turn, the base model's J-space seems to model the user.
+- J-space ablation flattens experiential language about self and others alike.
+- Expert commentary: Nanda replicated the core claims on Qwen3.6-27B and "didn't move me much" on moral status. Dehaene and Naccache list as untested whether the J-space encodes "the model's confidence, error detection, and … the boundary between what it knows and what it does not", and expect report and process to dissociate.
+
+**Cammarata, "Neural Networks Are Already Clean"** (Goodfire, 2026-10-15; essay with interactive vision microscopes).
+
+The thesis:
+- Polysemanticity in early model organisms "wasn't superposition, but several ordinary, mostly fixable issues": bad tools, bad explanations, bad learning, and "recursive generalization". "Superposition should be the last hypothesis, not the null."
+- "Clean" means a network's parts are "built to be read, and built upon, by its downstream readers", so interpretability should "become another reader".
+- Neurons are "more … control flow": "less about what it sees than about what it does to the flow coming in", with negative poles as gates.
+
+Results:
+- Qwen3-32B per-pole audits: about 90% have one main job, about 7% two related jobs, about 2-4% not understood. These are preliminary and threshold-sensitive.
+- InceptionV1's last layer goes from about 5% interpretable with old tools to about 50% with better tools, about 70% retrained, and about 99% for a same-size ConvNeXt.
+- "Explanations That Could Lose" (200 neurons): predicted inputs fire strongly 76% of the time against 11% for near misses.
+- Removing the weakest 75% of activations barely matters (ConvNeXt accuracy 72→71%); removing the strongest 7% is catastrophic (→4%).
+- Circuits of raw Qwen3-32B neurons are validated by group ablation against random sets, e.g. 19 "hedge writers": P(hedge) 0.23 vs 0.76.
+- Close cousins of our regulation neurons: "say not" neurons, a "holds back" neuron in Kimi K3, and hedge writers.
+
+Caveats: no trusted semantic test for weak activations; top-k labels miss negative poles; "A neuron's write direction is fixed. Its effect depends on which downstream readers are primed by context."
+
+**Tigges, Kowal, McGrath, Lewis, Cammarata, "Neurons as an Interpretable Basis"** (Goodfire, 2026-11-10; Qwen3.6-35B-A3B; public atlas of about 10M neuron poles).
+
+Method:
+- Per-firing, first-order and same-position, with RMSNorm frozen at its actual scale. There is no lens; Jacobian, logit lens and unembed never appear.
+- Each pole's firings are clustered by their input and reader profiles into "subcircuits", median 19 per pole, which Opus groups into "modes".
+
+Results:
+- Median 1.0 modes per pole (mean 2.82). 47% of poles have a single mode, and in 69% one mode carries at least 90% of the KL damage.
+- Detection 0.86-0.96.
+- Mode classification macro-F1: 0.968 from inputs (nearly circular), 0.853 from readers, 0.707 from text. Text explains about 14% of firing-size variance, against 59% for the neuron's own gate inputs.
+- About 0.3-1.2% of active neurons suffice per token.
+
+Mechanism, "multiplexing": a neuron writes one fixed direction, and context "primers" on readers' gates choose which mode is read. They say they have not shown how common this is.
+
+The key failure case is **Q3**, gate-closed activations with both gate and up negative:
+- Q3 is about a third of all activations.
+- Ablating it cuts GSM8K reasoning from about 1,550 tokens to 176.
+- Patching Q3 back from the same problem time-reversed restores it in 13 of 17 problems, and from a different problem in 10 of 15. Matched surrogates mostly fail.
+- It works "through aggregate properties … depending little on precise token-wise alignment or prompt-specific content". This is the clearest published case of something causally large that no token readout could name.
+
+All of this is on post-trained models.
+
+**McGrath and Papillon, "Accelerating Interpretability: A Human Genome Project for AI"** (Goodfire blog, 2026-10-26). A strategy essay with no experiments.
+- The bottleneck is experimental throughput, "cognitive rather than computational".
+- The plan: agents as the "freight train" with humans laying the tracks, a Lean-like verification language for "well-typed causal claims" (causal abstraction as the start), and a "living encyclopedia". Goodfire commits $10M.
+- On linearity: "The strong LRH is clearly false … but linear directions often are meaningful."
+- Featurizers, and so lenses, are hypotheses about representation, not neutral readouts.
+- Its companion "You and Your Research Agent" lists agent failure modes (shortcutting, p-hacking, "Eureka-ing" on bugs) and critic-agent mitigations. Both apply to LLM labelling of our catalog.
+
+**What neuron-lens itself claims** (`stdlogits/neuron-lens` at `origin/main`: README, `docs/design.md`, `docs/findings/`; quotes checked against the source).
+
+Units:
+- MLP neuron poles, heads (QK and OV), token rows, and on Qwen3.5 "attention neurons". Interpreting a unit means its input side and its write side, each by weight-only lens reads (top 64 tokens), activations and exact token drivers.
+- Haiku writes labels from those cards.
+
+What they don't claim:
+- Lenses are judged by coherence, and causal checks "inform; they are not gates".
+- "The catalog keeps no per-pole test."
+- Reads are scale-free: "a read describes a direction, not an effect".
+
+What they validate:
+- **§3:** R-lens reads predict steering Δlogprob at 1× and 4× peak activation, median r 0.42-0.48 at L4-L8 and ≥0.9 from L23. From L5, "95-100% of random poles" pass at r > 0.20.
+- **§4:** ablation at real firings agrees much less. "The lens and steering agree because both average over contexts", and before L21 one firing predicts the same pole's other firings at r 0.04-0.10.
+- **§1:** split-half ≤0.06, with 89-99% of top-1 reads shared between halves.
+- **§12:** weight edges rank upstream contributors at ρ 0.87-0.90 but "get the direction right, not the traffic".
+- **§13:** label detection AUROC 0.76-0.89.
+
+What they concede:
+- **§9:** entropy and sink poles are "uninformative: the lenses keep only a direction, and the readout ignores the two dimensions where these poles act". `null_share` flags them.
+- **§21:** removing one layer's "dark sector" moves the output "300-5,700 times what the lens predicts". Its loudest readout direction "reads as a frequency axis". It "may hold … the residual's scale, which the R-lens's LN rule holds fixed (untested)", and "part of what it misses may be its averaging".
+- **§26:** choices travel "in directions the readout can't see but attention reads".
+- **§30:** a whole-model lens leans toward Chinese tokens, so their R-lens of record ends at the penultimate layer.
+
+**§31, attention neurons** (the user notes the writeup is still in progress):
+- An elementwise output gate removes a head's basis freedom, so each output channel becomes a two-pole unit.
+- Qwen3.5's gated channels are privileged at 2.4-25× a random rotation's kurtosis, against 1.0-1.3× for the ungated Qwen3-1.7B control. Base and post-trained models are alike.
+- Value reads name a channel's drivers for 56-94% of poles at the gated layers. Late gated channels copy what they attend to (`write_R_looked` 65% at L19).
+- GLM-4's attention is ungated, the control's case, so for us OV reading stays at head level (their OV token map: Spearman +0.52).
+
+**What it means for this project (Claude's reading).**
+- **The blind spot exists; claiming it is not new.** Each source concedes important computation outside what token readouts see:
+  - the workspace paper's single-token limit and bookkeeping features;
+  - Goodfire's Q3;
+  - neuron-lens's entropy poles and dark sector.
+  - A test showing "difficulty neurons are lens-blind" would mostly restate them. What is not established is that a base model's *regulated* variables sit in that blind set, which is §5's content-vs-control reading. Three claims that the sources do make are precise enough to test with difficulty, below.
+- **Testable claims, in their own terms:**
+  1. neuron-lens §21: "what two prompts differ in turns bright by L4-L12 … the dark part of the difference changes nothing". Tested with easy/hard prompt pairs on the same topic, patching only the dark part of the difference and measuring next-token entropy and continuation difficulty.
+  2. §3 coverage, re-scored against a frequency- and entropy-only baseline. Their own frequency-axis finding means a generic push could clear r > 0.2.
+  3. The untested scale hypothesis: R-lens (scale held) against true-derivative K/J lenses on the same directions.
+- **Definitions are available.** "Readable by the lens" can be made precise as J-space membership (distance to the k ≤ 25 cones), Shone and Dunlap's J-share (§5), or neuron-lens's `null_share`. A blind-spot claim should use one of these, plus the full logit vector with log frequency as a control, not top-k lists.
+- **Averaged vs per-context.** Every source agrees context decides what a unit does: multiplexing, readers primed by context, the lens's deliberate context-independence, and steering and lens agreeing "because both average". A regulator is context-dependent by nature, so a test needs per-window measures (J_w v from the tangent code) beside the averaged lens, not steering alone.
+- **Base models and welfare.** The J-space is in base models but carries no Assistant perspective, and on the user turn it models the user. A base model's lens readouts are the content of whatever perspective is being simulated, not evidence of the model's own state. This strengthens §5's topic-vs-state caution. Dehaene and Naccache's untested confidence and error-detection question is where our difficulty work sits.
+- **Fit conventions to check against ours:**
+  - targets summed, not averaged (reference code);
+  - the penultimate target (paper and neuron-lens §30). The served `rlens_rollout_mixed_v2` targets block 59, but the catalog's exact R-lenses (`rlens_mid_basis*`, `rlens_ext`) target block 60, the last, per their file trailers;
+  - our q/k true-derivative rule (neuron-lens 0e2b6c8, [J-lens page](03-jlens-and-rlens.md)).
+
 ## Smaller literature checks
 
 - **Causal interpretation of directions** (2026-10-20, [regulation](06-closed-loop-regulation.md)): Gur-Arieh et al. 2025 (2501.08319), Arad, Mueller & Belinkov 2025 (2505.20063), SAEScientist-Bench 2026 (2609.09113), Paulo et al. ICML 2025 (2410.13928, delphi), Ferrando et al. CVPR 2026 (2603.22593), Geiger et al. (2303.02536, DAS), Grant et al. ICLR 2026 (2511.04638); less suited: Patchscopes, Activation Oracles, AxBench.
 - **Persona distributions and superposition** (2026-11-01, [persona page](10-persona-slow-modes-and-exploration.md)): Soft Thinking (NeurIPS 2025) and "The Illusion of Superposition in Latent CoT via Soft Thinking" (ICLR 2026: collapse within the first few layers); Zur et al. 2511.04527 (probes of the answer distribution; the closest precedent); Goodfire "Reasoning Theater"; Tele-Lens 2602.02103; 2502.01694 (CoT as a metastable Markov process, theory only); Shanahan, McDonell & Reynolds 2023 (characters in superposition, as a metaphor); persona vectors through OLMo-3 7B pretraining (2605.13329); Shai et al. 2024 (belief-state geometry); Levinson 2026 (2604.02685); Sarfati et al. 2026 (2602.02315). Verdict: nobody has estimated a base model's persona distribution or persona timescales, and no Koopman / Markov-state-model estimation on LLM hidden states was found.
 - **Rare-event sampling** (2026-11-11): weighted ensemble (Huber & Kim 1996; Zuckerman & Chong 2017), multilevel splitting (Kahn & Harris 1951; adaptive multilevel splitting, Cérou & Guyader 2007), optimal resampling for discrete states (Fearnhead & Clifford 2003), weighted Good-Turing stopping.
-- **neuron-lens** (2026-11-11): `stdlogits/neuron-lens` (MIT; 17 pipeline scripts, ~60 checks, Jacobian tests; Qwen3-8B and Gemma 4 12B only). Porting it to GLM-4 was scoped (GLM-4 support in its architecture code, HF weights, ~a week of both GPUs, ~$300 of labels) and not started ([J-lens page](03-jlens-and-rlens.md)).
+- **neuron-lens** (2026-11-11): `stdlogits/neuron-lens` (MIT; 17 pipeline scripts, ~60 checks, Jacobian tests; Qwen3-8B and Gemma 4 12B only). Porting it to GLM-4 was scoped (GLM-4 support in its architecture code, HF weights, ~a week of both GPUs, ~$300 of labels) and not started ([J-lens page](03-jlens-and-rlens.md)). It was later built on our own stack instead ([page 14](14-neurons-and-regulated-directions.md)); what the project claims and validates is reviewed in §6.
