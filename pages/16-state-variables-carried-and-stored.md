@@ -2,7 +2,7 @@
 
 [Back to index](../README.md) · Related: [closed-loop regulation](06-closed-loop-regulation.md), [persona slow modes](10-persona-slow-modes-and-exploration.md), [the Fisher instrument](15-lens-blind-spot-tests.md), [literature §7](09-literature-reviews.md)
 
-**Status: design only; nothing here has been run.** Citations were verified by an agent on 2026-12-11; details are in [literature §7](09-literature-reviews.md).
+**Status: design; a CPU pilot of Experiment 1 is in progress (2026-12-11, [below](#pilot-2026-12-11)). No results yet.** Citations were verified by an agent on 2026-12-11 ([literature §7](09-literature-reviews.md)). The maths and the pilot pipeline were reviewed by a Fable agent the same day.
 
 ## Why: a caveat on the homeostasis work
 
@@ -53,18 +53,24 @@ Stored state touched by none of these is static memory: real, but not regulated.
 - G_t = the Fisher of the future text with respect to the residual at that context;
 - Π = a rank-k projection, oblique allowed.
 
-To second order, the KL cost is
+To second order, applying the bottleneck at every position, the KL of the future text is the **joint form**
 
-KL ≈ ½ E[ Δ̃ᵀ (I−Π)ᵀ G_t (I−Π) Δ̃ ]
+KL ≈ ½ E[ ( Σ_t g_tᵀ (I−Π) Δ̃_t )² ]   (per rollout, summed over positions)
+
+The closed form below makes **two further approximations**:
+1. drop the cross-position terms, leaving the per-position diagonal ½ Σ_t E[Δ̃_tᵀ (I−Π)ᵀ G_t (I−Π) Δ̃_t] with G_t = E[g_t g_tᵀ | prefix];
+2. take G_t ≈ G (listening does not depend on context).
+
+The exact version and the validation below measure what each approximation costs.
 
 **Closed form when listening doesn't depend on context** (G_t ≈ G, with W = E[Δ̃Δ̃ᵀ]):
 - The cost is ½ ‖G^½ (I−Π) W^½‖²_F.
-- By Eckart–Young the exact optimum is the truncated SVD of **G^½ W^½ = U Σ Vᵀ**, with cost ½ Σ_{i>k} σ_i².
+- By Eckart–Young the exact optimum is the truncated SVD of **G^½ W^½ = U Σ Vᵀ**, with cost ½ Σ_{i>k} σ_i² per position. This needs W and G nonsingular, or restriction to their ranges.
 - Each mode i is a pair:
   - **write direction** φ_i = W^½ v_i / √σ_i: the residual vector the write goes along, to be lens-read, aligned with neurons, or steered with;
   - **read covector** ψ_i = G^½ u_i / √σ_i: the functional the future is sensitive to.
   - They satisfy ψ_iᵀ φ_j = δ_ij, and the optimal bottleneck is Π_k = Σ_{i≤k} φ_i ψ_iᵀ.
-- **Balanced:** in this basis, coordinate i's written variance (ψ_iᵀ W ψ_i) and Fisher (φ_iᵀ G φ_i) are both exactly σ_i, and its KL weight is σ_i². "How much is written" and "how much the future listens" split per coordinate with no cross terms.
+- **Balanced:** in this basis, coordinate i's written variance (ψ_iᵀ W ψ_i) and Fisher (φ_iᵀ G φ_i) are both exactly σ_i, and dropping it costs ½σ_i² per position. "How much is written" and "how much the future listens" split per coordinate with no cross terms.
 - **The method is not new: it is CoBRAS** (covariance balancing reduction using adjoint snapshots; Otto, Padovan & Rowley, *SIAM J. Sci. Comput.* 45(5), 2023, arXiv 2207.14387). Their Theorem 3 minimizes Tr[W_g (I−P) W_x (I−P)ᵀ] over rank-r oblique projections, with the Eckart–Young optimum on the SVD of YᵀX, where X and Y are state and gradient snapshots.
   - CoBRAS generalizes balanced truncation (Moore 1981, *IEEE TAC*) and balanced POD (Rowley 2005), which simultaneously diagonalize a "driven" and an "observed" Gramian.
   - Balanced truncation for linear time-invariant systems only has an error bound (Glover 1984). This static second-order problem is solved exactly by the SVD.
@@ -90,13 +96,19 @@ KL ≈ ½ E[ Δ̃ᵀ (I−Π)ᵀ G_t (I−Π) Δ̃ ]
 
 ( Σ_t g_tᵀ (Δ̃_t − D E Δ̃_t) )²
 
-on (write, score) pairs, with sampled scores. The bottleneck acts at every position at once, so the sum over positions goes inside the square. Initialize from the balanced solution. The improvement over it measures *coupling*: whether the model writes along a direction precisely when that direction is being listened to.
+on (write, score) pairs, with sampled scores. This is the joint form itself, with no approximation beyond second order. Initialize from the balanced solution. The improvement over it measures *coupling*: whether the model writes along a direction precisely when that direction is being listened to. A similar unfactored objective with a coupling score appears in FASC (2601.07197, preprint; [§7](09-literature-reviews.md) notes internal inconsistencies).
 
-**Direct causal check.** Run the float32 forward (`homeo/neuronlens/torch_glm.py`) with the layer's write replaced by its rank-k bottleneck, at k = 8, 32, 128, 512. Measure the true KL of continuations, next-token and over 48 sampled tokens, against ½ Σ_{i>k} σ_i². The curve KL(k) is the measured answer, independent of the second-order theory. It is also the user's size-vs-faithfulness trade-off ([page 02](02-questions-and-proposals.md)) for one layer's causal output, with a predicted error at every size.
+**Direct causal check.** Run the float32 forward (`homeo/neuronlens/torch_glm.py`) teacher-forced on held-out rollouts, with the layer's write replaced by its rank-k bottleneck at every captured position, at k = 8, 32, 128, 512. The bottleneck is applied at positions 16..142, and the next-token KL(clean ‖ bottlenecked) is summed over the predictions at 16..142 (targets 17..143), matching the stored scores. Under ancestral sampling that sum is the sequence-level KL. All numbers below are per k and use the same held-out rollouts; the modes come from the other half:
+1. **measured** KL;
+2. the **joint form** ½ Σ_rollouts (Σ_t g_tᵀ(I−Π)Δ̃_t)² from the captured writes and scores;
+2b. the **diagonal form** ½ Σ_rollouts Σ_t (g_tᵀ(I−Π)Δ̃_t)²;
+3. the **factored form** (number of positions) × ½ tr(G(I−Π)W(I−Π)ᵀ), with W and G from the held-out rollouts.
+
+(1) − (2) is the cost of the second-order approximation. (2) − (2b) is the cross-position cost. (2b) − (3) is the cost of assuming context-independent listening. The curve KL(k) is the measured answer, independent of the theory. It is also the user's size-vs-faithfulness trade-off ([page 02](02-questions-and-proposals.md)) for one layer's causal output, with a predicted error at every size.
 
 **Variants:**
 - **Per component.** Attention's write uses G at the mid-block residual, because the MLP reads after it. The MLP's write uses G at the block output.
-- **By horizon.** Next-token G, against G from targets after a gap (≥ 8, ≥ 32). Long-gap modes are what is written *for later*, i.e. stored state; next-token modes are immediate use.
+- **By horizon.** Next-token G, against G from targets after a gap (≥ 8, ≥ 32). Long-gap modes are what is written *for later*, i.e. stored state; next-token modes are immediate use. This needs target-masked backward passes. A single backward pass gives row s a score over targets s+1..T−1, so a G pooled over rows mixes horizons (early rows long, late rows nearly next-token).
 - **Read side vs write side.** The angle between φ_i and the direction ψ_i defines. A large angle means what is written and what is listened to differ, e.g. written in one direction but read through W_U's near-null space.
 
 **Readouts for the top modes:**
@@ -106,11 +118,13 @@ on (write, score) pairs, with sampled scores. The bottleneck acts at every posit
 - correlations of ψ_iᵀΔ̃ with entropy, sentence position, difficulty and token frequency;
 - how much of φ_i enters the next layer's keys vs values (stored for later tokens vs used at the same position).
 
-**Layer 3 first.** Neuron-lens found early dark sectors matter most (removing L1-L8's dark sector costs +1.41 nats on Qwen3-8B), early J-lens reads are noisy, and the massive activation forms early. Centring and skipping the first 16 positions keep the offset from dominating.
+**Layer 3 first.** In neuron-lens's §21 (Qwen3-8B), removing one layer's dark sector at L1-L15 moves output 300-5,700× more than the lens predicts. Early J-lens reads are noisy, and the massive activation forms early. Centring and skipping the first 16 positions keep the offset from dominating.
 
 **Estimation, from the review:**
 - **Oblique, not orthogonal.** The optimum needs the oblique projection Π = ΦΨᵀ (CoBRAS Theorem 3); orthogonal versions only reach surrogate bounds. Where write modes Φ and read modes Ψ diverge is itself a result.
-- **Snapshot form.** The SVD of YᵀX (score snapshots against write snapshots) avoids forming square roots of near-singular d×d matrices. Ridge shrinkage is used only if an explicit W^{-½} is needed.
+- **Snapshot form.** The SVD of YᵀX (score snapshots against write snapshots) avoids forming square roots of near-singular d×d matrices. Ridge shrinkage is used only if an explicit W^{-½} is needed. With few, dependent rows W is near-singular, so the read covectors ψ (which need W^{-½} in the explicit form) are the fragile side.
+- **Effective sample size.** Rows within a rollout share targets, so the effective n for G is nearer the number of rollouts than the number of rows. With d = 6144 only the top modes will be stable, which split halves check.
+- **Sampler vs model.** The rollouts come from llama.cpp, whose 8-bit rounding of matmul inputs differs from the float32 forward by KL ~2.7e-3 per token. So E[g] = 0 and E[Δ̃gᵀ] = 0 hold only approximately; both are tested against rollout-permutation nulls before anything else.
 - **Sinks and massive activations.** They can collapse the write covariance to effective rank ~1, so positions below 16 are excluded (as in the lens fits) and the offset direction is reported separately.
 - **Stability.** Split halves with principal angles between top-k modes, and bootstrap over windows.
 - **Always measure the real KL** (the KL(k) check above), including tail tokens. Quemy found the second-order predictor underestimates the rank needed by 3-4×.
@@ -119,7 +133,7 @@ on (write, score) pairs, with sampled scores. The bottleneck acts at every posit
 ## Experiment 2: reader-conditioned writes and contention
 
 Raw write energy says little; what counts is writing that later readers use (the user). The score g already conditions on every reader: later layers at the same position, and later positions through the KV cache.
-- **"Used" is second order.** Under ancestral sampling E[Δ_t g_tᵀ] = 0 exactly, because a write depends only on the prefix and the score has zero mean given the prefix. A write's use is its second-order KL cost of removal, ½E[(gᵀΔ̃)²]: Fisher pruning applied to writes. Per direction v: s(v) = ½E[(vᵀΔ̃)²(vᵀg)²].
+- **"Used" is second order.** Under ancestral sampling from the model itself, E[Δ_t g_tᵀ] = 0 exactly, because a write depends only on the prefix and the score has zero mean given the prefix (approximately, with llama.cpp as the sampler; see estimation above). A write's use is its second-order KL cost of removal, ½E[(gᵀΔ̃)²]: Fisher pruning applied to writes. Per unit direction v, removing the write's orthogonal component along v: s(v) = ½E[(vᵀΔ̃)²(vᵀg)²] per position. For a balanced mode pair, removing the oblique component: ½E[(ψ_iᵀΔ̃)²(gᵀφ_i)²]. The joint versions square the sum over positions.
 - **Efficiency.** s(v) / vᵀWv is use per unit written. High energy with low use means writes nobody reads, e.g. the read-blind massive activation (2609.35630) or page 14's output-silent writers at short horizon.
 - **Contention.** Split each write into components c (heads, MLP, or neurons): E[(gᵀΔ̃)²] = Σ_c E[(gᵀΔ̃_c)²] + cross terms.
   - Negative cross terms are writers that cancel in what the future reads.
@@ -183,7 +197,34 @@ Finite-size checks use the float32 forward, because llama.cpp's 8-bit matmul rou
 - **Regulated variables are carried.** Where stored state is regulated at all, it shows at formation (M4).
 - **Retrieval compensation (M5) is partial**, as in Hydra and self-repair results.
 
-## Cost and order
+## Pilot (2026-12-11)
+
+Experiment 1 at blocks 3 and 40 on the CPU, while the GPUs run the S-lens fit. No new C++, no GPU.
+- **Rollouts** (`runs/write_modes/gen.py`): 200 pure ancestral rollouts, 16 natural seed tokens from the lens fits' token stream plus 128 sampled tokens.
+  - Temperature-only sampler chain, T = 1, no truncation or penalties (checked against llama.cpp's sampler source by the reviewer). End-of-text is sampled and sampling continues after it: 22 of the 200 contain one (18 once, 4 twice); all are 128 tokens.
+  - Generated on a CPU llama-server on a private port.
+- **Capture** (`runs/write_modes/capture.py`): float32 forward and backward of the sampled tokens' log-likelihood. At each block it stores, for positions 16..142:
+  - the attention and MLP writes (f16, post-norm so bounded);
+  - the scores at the mid-block residual and the block output, where those writes enter (f32);
+  - the block output (f32).
+  
+  ~30 s per rollout at 32 threads (forward 17-18 s, backward 11-12 s), ~5 GB in total.
+- **Checks before launch** (`runs/write_modes/check_grad.log`, on a 6-block truncated model):
+  - the score matched central finite differences at 4 random positions to ≤ 0.12%;
+  - the score at the last position is exactly 0;
+  - capture.py's stored score matched an independent computation to a relative error of 1.8e-5;
+  - two Fable reviews (pipeline and maths, then analysis and pages) found no blocking bugs. Their fixes are applied: f32 scores and states; separate bias and coupling nulls for E[Δ̃gᵀ]; split-half references; these page corrections.
+- **Capture** launched 2026-12-11 19:35 (`cap_v1/`, log `capture_v1.log`).
+- **Not yet run end to end:** `analyze.py`. Its numerical core matched the exact identities to ~1e-14 on synthetic data.
+- **Analysis, next:**
+  1. E[g] and E[Δ̃gᵀ] against permutation nulls;
+  2. balanced modes per component, with split halves;
+  3. readouts;
+  4. the layer-40 comparison with page 06's capacity basis;
+  5. KL(k) on held-out rollouts (logged before running).
+- **Welfare log:** informational entry 2026-12-11 (`write-modes-pilot`).
+
+## Cost and order (full version)
 
 1. **Write capture:** the block's write per component at ~10 layers, giving W per component. ~0.15 GB each in f32. One forward pass over a few hundred windows.
 2. **The Fisher instrument's backward mode** ([page 15](15-lens-blind-spot-tests.md)): G per layer and component location, plus gap-masked variants.

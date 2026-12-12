@@ -34,7 +34,7 @@ Because the labels are the model's own samples, g is a score: E[g] = 0, and
 
 G_L = E[g gᵀ] = Σ_{t′≥t} E[J̃_{t,t′}ᵀ F_{t′} J̃_{t,t′}]
 
-is the Fisher information of the future text with respect to the residual. Here J̃_{t,t′} = ∂logits_{t′}/∂h_{L,t} and F_{t′} = diag(p) − ppᵀ. The cross terms vanish because each step's score has zero conditional mean. For any direction v, ½ vᵀG_L v is the second-order KL of the future text when the residual is pushed along v.
+is the Fisher information of the future text with respect to the residual. Here J̃_{t,t′} = ∂logits_{t′}/∂h_{L,t} and F_{t′} = diag(p) − ppᵀ. The cross terms vanish because each step's score has zero conditional mean. For any direction v, ½ vᵀG_L v is the second-order KL of the future text when the residual is pushed along v *at one position*. A push sustained over many positions is the joint form ½E[(Σ_t vᵀg_t)²], which includes cross-position terms ([page 16](16-state-variables-carried-and-stored.md), M2).
 
 **Why this choice:**
 - Fisher is the canonical metric (Chentsov), so no metric has to be chosen.
@@ -54,15 +54,17 @@ is the Fisher information of the future text with respect to the residual. Here 
 
 ## Test A: what can any fixed lens see?
 
-**The best fixed lens.** Every lens in the family predicts g_{L,t} as Bᵀ s_t, with s_t = Σ_{t′≥t} φ_{t′} the sum of final-layer scores and one context-independent matrix B. The OLS fit on held-out windows is analytically a **Fisher-weighted J-lens**:
+**The best fixed lens.** The J, K and R lenses map a layer-L residual to the final residual through one context-independent matrix. So they predict the layer-L score as g_{L,t} ≈ B s_t, where s_t = Σ_{t′≥t} φ_{t′} is the sum of *final-residual* scores φ_{t′} = ∂ log p(y_{t′+1})/∂h_{final,t′}. The S-lens (embedding to layer L) has no such form. The OLS fit on held-out windows, B* = E[g sᵀ] E[s sᵀ]⁻¹, is analytically a **Fisher-weighted J-lens**:
 
-B* = [Σ_{t′} E(J̃ᵀF_{t′})] [Σ_{t′} E(F_{t′})]⁻¹, with ridge regularization in W_U's near-null directions.
+B* = [Σ_{t′} E(K_{t,t′}ᵀ F̂_{t′})] [Σ_{t′} E(F̂_{t′})]⁻¹, with ridge regularization in W_U's near-null directions.
+
+Here K_{t,t′} = ∂h_{final,t′}/∂h_{L,t} is the per-context residual-to-residual Jacobian (what J-lenses average), and F̂_{t′} = E[φ_{t′}φ_{t′}ᵀ | prefix] is the Fisher pulled back to the final residual (through the final norm and W_U). This is not the logit-space F_{t′} above.
 
 The normal equations split G_L exactly:
 
 G_L = B* E[s sᵀ] B*ᵀ (lens part) + R_L (blind part)
 
-R_L is the Fisher-weighted scatter of per-context Jacobians around their mean, which no context-independent linear map can explain. It turns Ostrow et al.'s context-coherence factor into a measured quantity.
+R_L = Σ_{t′} E[(K_{t,t′}ᵀ − B*) F̂_{t′} (K_{t,t′}ᵀ − B*)ᵀ] (from g_{L,t} = Σ_{t′} K_{t,t′}ᵀ φ_{t′}) is the Fisher-weighted scatter of the per-context transposed Jacobians K_{t,t′}ᵀ around their *Fisher-weighted* mean B*, not around the J-lens's plain average E[K]ᵀ. No context-independent linear map can explain it. It turns Ostrow et al.'s context-coherence factor into a measured quantity.
 
 **Three levels of blindness**, each measured separately:
 1. **This lens's fault:** our J/K, R and S lenses against B*. The R and S lenses' LN rule and fit noise land here.
@@ -126,7 +128,7 @@ R_L is the Fisher-weighted scatter of per-context Jacobians around their mean, w
 - **Accumulators:** per layer, G_L, the cross moment E[g sᵀ] and Σ_L at 6144² each, plus one final-layer E[s sᵀ]. That is ~0.45 GB per layer in f32. A subset of ~12 layers fits the current disk; all 61 would need ~28 GB.
 - **Compute:** one backward per rollout window (a few per window with horizon masks). Far cheaper than lens fits, which need 6,144 directions per window. A few thousand windows is a few GPU-hours.
 - **Code:** a new mode in `jlens-fit`. The model's own score is the cotangent, true-derivative rules apply, and the outer products of the resulting layer gradients are accumulated. Plus a pass for neuron-activation gradients.
-- **Data:** fresh pure-ancestral rollouts. Older rollouts were min_p-clipped ([corrections](13-dead-ends-corrections-open-questions.md)), so they can't be used.
+- **Data:** pure-ancestral rollouts. Rollouts before 2026-10-20 were min_p-clipped ([corrections](13-dead-ends-corrections-open-questions.md)) and can't be used; `gen_rollouts_ml.py`'s are temperature-only and usable. The CPU pilot ([page 16](16-state-variables-carried-and-stored.md)) generates its own with the same sampler settings.
 - **Order:**
   1. Write the mode and check it against autodiff on the tiny CPU model.
   2. Generate rollouts (after the S fit, or during a pause).
