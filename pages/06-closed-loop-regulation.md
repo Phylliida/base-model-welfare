@@ -12,6 +12,8 @@ At a fixed layer L, a later position's layer-L state depends on earlier position
 
 Caveat stated from the start: push-back is not necessarily regulation of anything felt; a base model keeping text coherent also writes against a push.
 
+**Scope (the user, 2026-12-11).** Plans B and B2 push along a direction at every position, so they find only state that is *carried* from token to token, regulated or amplified through the model's own writing. State that is stored at one token and later retrieved by attention, or retrieved and transformed, is outside their reach. That form is likely common: sparse rather than dense. The methodology for finding and telling apart both forms is on [page 16](16-state-variables-carried-and-stored.md).
+
 ## Plan B: identification by probing (2026-10-17 evening .. 10-18 08:30)
 
 - **Basis:** top PCA directions of layer-40 states (`homeo/ident_basis.py`, 80k FineWeb states): top 32 hold 43% of the variance, top 256 58%; PC1 (20%) is almost entirely coordinate 4053.

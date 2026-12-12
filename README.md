@@ -53,6 +53,7 @@ Commits: `bmw` = base-model-welfare, `lc` = the llama.cpp fork (branch `homeosta
 13. [Dead ends, corrections and open questions](pages/13-dead-ends-corrections-open-questions.md): negative results, every retraction with the corrected value, and the work not yet done.
 14. [Neurons and the regulated directions](pages/14-neurons-and-regulated-directions.md): the neuron-lens port plan and decisions, the activation pass (homeo-neurons), regulated directions as single big neurons and what those fire on, the unembedding null space, why token lenses miss the regulation, the absorbing relay (circuit diagram, depth profiles) and the 100-random-neuron comparison.
 15. [Lens blind spots: the Fisher instrument](pages/15-lens-blind-spot-tests.md): pre-registered design (2026-12-11, not yet run). The Fisher information of the model's own future text, pulled back to residual directions and neuron activations, measures what any context-independent lens can see (blind fraction, blind directions, horizon curves) and whether neurons are detectors or dials (listening curves).
+16. [State variables: carried and stored](pages/16-state-variables-carried-and-stored.md): design (2026-12-11, not yet run). State is what the future depends on, wherever it is stored: carried token to token (what plans B/B2 can see) or stored at a token and retrieved by attention. It covers where stored state can be regulated (formation, retrieval, refresh, redundancy) and six measurements that reuse the Fisher instrument's scores.
 
 ## Conventions
 
