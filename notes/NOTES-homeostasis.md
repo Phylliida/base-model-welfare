@@ -1170,7 +1170,7 @@ Goal: the closed-loop response matrix M for a larger basis, with no pushes (no e
   - MMQ's 8-bit activation rounding blows few-ULP differences between two forwards up to ~1% within a block or two (0.5% by block 1, ~1.3% after).
   - The R-lens backward had linearized attention at its own frozen-leaf forward, not the true one, which gave 1.5-3.5% per-probe error in deep blocks. It is now expanded around the dt forward's q, k, v, P (llama.cpp `a6343f168`).
   - The S-lens (forward mode) and the fixed R-lens agree to 4-7e-4.
-  - Details, validation and the overnight refit: base-model-wiki page 03.
+  - Details, validation and the overnight refit: the wiki's page 03 (`wiki/pages/03-jlens-and-rlens.md`).
 
 ## Tooling
 

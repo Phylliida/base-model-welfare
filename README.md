@@ -14,6 +14,7 @@ The first thread looks for homeostasis-like dynamics in a base model: variables 
 - `writeup_experiments/`: everything to reproduce the difficulty-prediction writeup (config, numbered steps, one script per result).
 - `tools/`: helpers that ran outside the repo (the original rollout generator, FineWeb extraction, the loom browser test). `tests/`: a synthetic end-to-end test of the probe fits.
 - `docs/`: HTML sources of the shared write-ups.
+- `wiki/`: the research wiki, a page per thread with results as measured, dead ends and corrections, the literature reviews and a timeline; start at `wiki/README.md`. (It was a standalone repo, base-model-wiki, until 2026-12-11; its history is merged in.)
 - `llama.cpp/`: submodule pointing at the llama.cpp fork, branch `homeostasis`. The C++ tools are in `tools/homeo/` (homeo-capture, homeo-steer, homeo-band, homeo-steeropt, homeo-loop, homeo-ident, homeo-score, homeo-value) and build on the jspace GLM-4 graph in `tools/jspace/`. `llama-server` in the fork adds `/jlens` (J-lens readouts, `--value-probe`, `--probe-dirs`, `--lin-probes` all-layer probes, exact value lens) and `/steer` (steering along a direction, with an exposure log).
 
 ## Setup
