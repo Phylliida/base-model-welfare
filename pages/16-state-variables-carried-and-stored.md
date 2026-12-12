@@ -2,7 +2,7 @@
 
 [Back to index](../README.md) · Related: [closed-loop regulation](06-closed-loop-regulation.md), [persona slow modes](10-persona-slow-modes-and-exploration.md), [the Fisher instrument](15-lens-blind-spot-tests.md), [literature §7](09-literature-reviews.md)
 
-**Status: design only; nothing here has been run.** Citations marked *(to verify)* are from memory; an agent is checking them, and they move to the literature page once confirmed.
+**Status: design only; nothing here has been run.** Citations were verified by an agent on 2026-12-11; details are in [literature §7](09-literature-reviews.md).
 
 ## Why: a caveat on the homeostasis work
 
@@ -65,7 +65,21 @@ KL ≈ ½ E[ Δ̃ᵀ (I−Π)ᵀ G_t (I−Π) Δ̃ ]
   - **read covector** ψ_i = G^½ u_i / √σ_i: the functional the future is sensitive to.
   - They satisfy ψ_iᵀ φ_j = δ_ij, and the optimal bottleneck is Π_k = Σ_{i≤k} φ_i ψ_iᵀ.
 - **Balanced:** in this basis, coordinate i's written variance (ψ_iᵀ W ψ_i) and Fisher (φ_iᵀ G φ_i) are both exactly σ_i, and its KL weight is σ_i². "How much is written" and "how much the future listens" split per coordinate with no cross terms.
-- **Lineage:** this is balanced truncation (Moore 1981 *(to verify)*), which simultaneously diagonalizes a "driven" Gramian (W) and an "observed" Gramian (G); the σ_i play the role of Hankel singular values. The data-driven form, balanced POD (Rowley 2005 *(to verify)*), builds modes from primal and adjoint snapshots, here writes and scores. Unlike the LTI setting, where truncation gives an error bound, this static second-order problem is solved exactly by the SVD.
+- **The method is not new: it is CoBRAS** (covariance balancing reduction using adjoint snapshots; Otto, Padovan & Rowley, *SIAM J. Sci. Comput.* 45(5), 2023, arXiv 2207.14387). Their Theorem 3 minimizes Tr[W_g (I−P) W_x (I−P)ᵀ] over rank-r oblique projections, with the Eckart–Young optimum on the SVD of YᵀX, where X and Y are state and gradient snapshots.
+  - CoBRAS generalizes balanced truncation (Moore 1981, *IEEE TAC*) and balanced POD (Rowley 2005), which simultaneously diagonalize a "driven" and an "observed" Gramian.
+  - Balanced truncation for linear time-invariant systems only has an error bound (Glover 1984). This static second-order problem is solved exactly by the SVD.
+  - **Terminology:** σ_i are *balanced singular values*. "Hankel singular values" is kept for Gramians built over a genuine time horizon.
+- **What is new here, as far as the review found:**
+  - applying it to transformer *block writes*, not states;
+  - G as the Fisher of the model's own sampled multi-token futures;
+  - reading the oblique write/read mode pairs for interpretation, especially of a base model's regulation;
+  - the link to KV storage.
+  
+  The closest 2026 work, all preprints:
+  - **Quemy, "Function Lives Where Variance Doesn't" (2609.18989):** k-dimensional residual-stream bottlenecks under the next-token second-order KL. Its eig(G^½ΣG^½) predictor **underestimates the rank needed by 3-4×**, attributed to rare tokens, and nonlinear charts beat linear ones.
+  - **Thrash, Chen & Kolouri (2609.35579):** the same product objective, but orthogonal projections only and independence assumed.
+  - **Dhor & Chen (2608.10172):** the residual stream as a controlled system over depth, with attention writes as inputs and balanced truncation, but observability from a fixed linear readout, not a Fisher.
+  - **Earlier:** the Local Interaction Basis (Bushnaq et al. 2024) simultaneously diagonalizes activation and output-Jacobian Gram matrices, unbalanced and without KL weighting; its language-model results were "mostly negative".
 - **Basis-free:** under h → Ah, W → AWAᵀ and G → A⁻ᵀGA⁻¹, so WG is similar and the σ_i are unchanged. No metric has to be chosen, which removes the units problem neuron-lens §29 corrects by hand.
 
 **Precedent in this project.** Page 06's loop-capacity bound, |κ(u)| ≤ σ_u √I_F,u ("effector times sensor", 2026-10-18, `homeo/ident_capacity.py`), and its greedy capacity basis (`homeo/score_capbasis.py`) are the closed-loop version of the same driven-times-observed structure.
@@ -94,7 +108,13 @@ on (write, score) pairs, with sampled scores. The bottleneck acts at every posit
 
 **Layer 3 first.** Neuron-lens found early dark sectors matter most (removing L1-L8's dark sector costs +1.41 nats on Qwen3-8B), early J-lens reads are noisy, and the massive activation forms early. Centring and skipping the first 16 positions keep the offset from dominating.
 
-**Stability.** Split halves, with principal angles between the top-k modes, and σ_i spectra against a null from shuffled (write, score) pairings across contexts.
+**Estimation, from the review:**
+- **Oblique, not orthogonal.** The optimum needs the oblique projection Π = ΦΨᵀ (CoBRAS Theorem 3); orthogonal versions only reach surrogate bounds. Where write modes Φ and read modes Ψ diverge is itself a result.
+- **Snapshot form.** The SVD of YᵀX (score snapshots against write snapshots) avoids forming square roots of near-singular d×d matrices. Ridge shrinkage is used only if an explicit W^{-½} is needed.
+- **Sinks and massive activations.** They can collapse the write covariance to effective rank ~1, so positions below 16 are excluded (as in the lens fits) and the offset direction is reported separately.
+- **Stability.** Split halves with principal angles between top-k modes, and bootstrap over windows.
+- **Always measure the real KL** (the KL(k) check above), including tail tokens. Quemy found the second-order predictor underestimates the rank needed by 3-4×.
+- **Modes are specific to the context distribution.** Empirical Gramians of a nonlinear system depend on where it is excited. Compute modes per condition (natural text, persona prompts) and compare, rather than treating them as global.
 
 ## Experiment 2: reader-conditioned writes and contention
 
@@ -127,18 +147,24 @@ Finite-size checks use the float32 forward, because llama.cpp's 8-bit matmul rou
 
 **Classification.** Each direction or mode gets a storage form (carried, stored, gathered) and a dynamic (transient, static, formed, regulated at formation, regulated at retrieval, refreshed, amplified). Page 06's pushback directions are carried × regulated; its amplified directions are carried × amplified.
 
-## Related literature *(to verify)*
+## Related literature (verified 2026-12-11)
 
-- **KV-cache compression** asks which entries the future needs, which is this page's question from the systems side:
-  - H2O: a few "heavy-hitter" tokens take most attention;
-  - StreamingLLM: attention sinks plus a recent window;
-  - Scissorhands: a "persistence of importance" hypothesis;
-  - SnapKV;
-  - DuoAttention, and retrieval heads (Wu et al. 2024): only some heads need the full cache, while streaming heads read the recent window. This looks like the native version of stored vs carried.
-- **Attention as memory:** linear transformers as fast-weight programmers (Schlag, Irie & Schmidhuber 2021); attention as a Hopfield retrieval step (Ramsauer et al. 2021).
-- **Slow features vs the past-future information bottleneck** (Creutzig & Sprekeler 2008).
-- **Spontaneous fluctuation vs forced response** as a signature of an active process (Martin, Hudspeth & Jülicher 2001, hair bundles).
-- **Fisher-weighted vs activation-weighted low rank:** FWSVD (Hsu et al., ICLR 2022) vs ASVD. This is the compression-side analogue of Experiment 1's two Gramians.
+- **KV-cache compression** asks which entries the future needs: this page's question from the systems side.
+  - H2O (NeurIPS 2023): heavy hitters.
+  - StreamingLLM (ICLR 2024): attention sinks plus a recent window.
+  - Scissorhands (NeurIPS 2023): persistence of importance.
+  - SnapKV (NeurIPS 2024).
+  - DuoAttention (ICLR 2025) and retrieval heads (Wu et al., ICLR 2025 oral): under 5% of heads need the full cache; streaming heads read sinks plus recent tokens. This looks like the native version of stored vs carried.
+  
+  All score importance with forward-pass attention quantities; none uses a gradient or a future Fisher.
+- **Attention as memory:**
+  - Linear attention as fast-weight programmers (Schlag, Irie & Schmidhuber, ICML 2021). The equivalence is exact only for *linear* attention; a softmax KV cache is a growing non-parametric memory.
+  - Attention as a modern Hopfield retrieval step (Ramsauer et al., ICLR 2021).
+- **Slowness and prediction:**
+  - Creutzig & Sprekeler (*Neural Computation* 2008): linear slow feature analysis is one-step predictive coding in information-bottleneck form.
+  - The full past-future bottleneck, a CCA-like generalized eigenproblem, is Creutzig, Globerson & Tishby (*PRE* 2009).
+- **Spontaneous fluctuation vs forced response:** Martin, Hudspeth & Jülicher (*PNAS* 2001). Hair bundles violate the fluctuation-dissipation theorem, a signature of an active process.
+- **Weighted low rank in compression:** FWSVD (Hsu et al., ICLR 2022: row-summed empirical Fisher of a task loss) and SVD-LLM (ICLR 2025: activation whitening). These are the G^½ and W^½ halves of Experiment 1 in weight space; GFWSVD uses both sides.
 
 ## Welfare
 

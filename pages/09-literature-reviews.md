@@ -413,6 +413,27 @@ Five or more Fisher-pullback or J-lens-theory preprints appeared in Sep-Dec 2026
   - Searching for non-Gaussian directions directly is competitive with SAEs on interpretability, reconstruction, concept prediction and causal interventions. It fits in minutes per layer with 7-43× less memory. Models: GPT-2 Small, Gemma 2 2B, Qwen 3.5 9B Base.
   - **Relevance:** if graded control variables are close to Gaussian, they are exactly what non-Gaussianity-based discovery, and SAEs, would miss ([page 02](02-questions-and-proposals.md), [page 15](15-lens-blind-spot-tests.md)).
 
+### Covariance balancing: the precedent for causal write modes (verified 2026-12-11)
+
+[Page 16](16-state-variables-carried-and-stored.md)'s causal write modes (the SVD of G^½W^½ for a block's write) were derived in session and then checked. The method exists:
+- **CoBRAS** (Otto, Padovan & Rowley, *SIAM J. Sci. Comput.* 45(5), 2023, 2207.14387): balanced truncation with the Gramians replaced by state and adjoint-gradient covariances. Theorem 3 gives the Eckart–Young optimum over rank-r *oblique* projections, via the SVD of YᵀX from snapshots. The bound is proved through a Gaussian Poincaré inequality.
+- **Lineage:**
+  - Moore (*IEEE TAC* 1981): balanced realization.
+  - Rowley (*Int. J. Bifurcation & Chaos* 2005): balanced POD from primal and adjoint impulse-response snapshots of a linearized system.
+  - Lall, Marsden & Glavaški (*IJRNC* 2002): empirical Gramians for nonlinear systems.
+  - Glover (*Int. J. Control* 1984): Hankel-norm approximation is the true optimum. Balanced truncation only has the bound 2Σ_{i>k}σ_i.
+- **2026 preprints on the residual stream:**
+  - Quemy (2609.18989): second-order next-token-KL bottlenecks; eig(G^½ΣG^½) underestimates the rank needed by 3-4×.
+  - Thrash, Chen & Kolouri (2609.35579): orthogonal-only, with an independence assumption.
+  - Dhor & Chen (2608.10172): attention writes as inputs, balanced truncation with a fixed linear readout.
+  - FASC (2601.07197): the unfactored objective plus a coupling score; internally inconsistent.
+- **Adjacent:**
+  - Local Interaction Basis (Bushnaq et al. 2024): its LM results were "mostly negative".
+  - Moon (2511.12852): Jacobian Gramians on toy MLPs.
+  - Balanced truncation of Mamba states (GHOST 2602.11408).
+- **Novelty, as far as found:** block writes rather than states; the Fisher of the model's own sampled multi-token futures; reading the oblique write/read mode pairs for interpretation; the link to KV storage. "Causal write modes" returned nothing.
+- **KV-cache compression** (H2O, StreamingLLM, Scissorhands, SnapKV, DuoAttention, retrieval heads) scores importance with forward-pass attention only, never gradients.
+
 ### Corrections to the session's own claims
 
 - HAWQ v1 used the top eigenvalue; Hutchinson's trace is HAWQ-V2.
@@ -420,6 +441,8 @@ Five or more Fisher-pullback or J-lens-theory preprints appeared in Sep-Dec 2026
 - The squared-gradient score on activations is Theis's Fisher pruning, not OBD (which scores weights).
 - Gated attention reduces sinks rather than removing them.
 - Kovaleva's outliers are LayerNorm parameters, not activations.
+- Creutzig & Sprekeler 2008 shows slow feature analysis is *one-step* predictive coding. The full past-future bottleneck is Creutzig, Globerson & Tishby 2009.
+- The causal write modes are CoBRAS (2023), not a new construction. σ_i are "balanced singular values", not Hankel singular values.
 - **The model's provenance:** an arcee-ai derivative, not Zhipu's original base ([setup](01-setup.md), [corrections](13-dead-ends-corrections-open-questions.md)).
 
 ### What it changes for the design (folded into [page 15](15-lens-blind-spot-tests.md))
