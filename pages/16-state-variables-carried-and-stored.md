@@ -1,8 +1,8 @@
-# State variables: carried and stored (design, 2026-12-11)
+# State in a transformer: the KV log, carried and stored state, causal write modes (design, 2026-12-11)
 
 [Back to index](../README.md) · Related: [closed-loop regulation](06-closed-loop-regulation.md), [persona slow modes](10-persona-slow-modes-and-exploration.md), [the Fisher instrument](15-lens-blind-spot-tests.md), [literature §7](09-literature-reviews.md)
 
-**Status: design only; nothing here has been run.**
+**Status: design only; nothing here has been run.** Citations marked *(to verify)* are from memory; an agent is checking them, and they move to the literature page once confirmed.
 
 ## Why: a caveat on the homeostasis work
 
@@ -12,77 +12,160 @@ The user, in a note to collaborators (2026-12-11):
 - **The subtlety, which is unavoidable.** State that just sits in a token and is referenced is not really "regulated" unless later tokens act on its retrieval. It is a static thing that is there.
 - **The counterpoint.** State is often *grown*, built on representations over time, so adaptation can happen during the formation process.
 
-The caveat follows from [page 06's structural fact](06-closed-loop-regulation.md). At a fixed layer L, a later position's layer-L state depends on earlier positions only through the tokens. Plans B and B2 apply a sustained push along a direction at every position and measure what the model's own writing undoes. That sees state that is *carried* from token to token. It cannot see information written once at one position and retrieved later by attention from higher layers: a character's name, a fact, a setting.
+The caveat follows from [page 06's structural fact](06-closed-loop-regulation.md). At a fixed layer L, a later position's layer-L state depends on earlier positions only through the tokens. Plans B and B2 apply a sustained push along a direction at every position and measure what the model's own writing undoes. That sees state *carried* from token to token, not information written once and retrieved later by attention.
 
-## Definition
+The user then pushed further: "state" is an RNN notion, and something more native should respect that the KV cache is fixed and each token only adds to it.
 
-**Information is state at time t if the distribution of the future after t depends on it, wherever it is stored.** This is computational mechanics' causal state: the minimal statistic of the past that fixes the future. The process defines it, not the analyst. A base model's predictive distribution is its own estimate of it. Shai et al. 2024 (belief-state geometry, [literature, smaller checks](09-literature-reviews.md)) is a precedent that transformers represent such states linearly.
+## The native picture: an append-only log
 
-**Storage forms:**
-- **Carried (a register):** rewritten into each new position's residual, so present densely. Sentence progress and register are examples ([page 06](06-closed-loop-regulation.md)). Slow modes of the residual sequence see these ([page 10](10-persona-slow-modes-and-exploration.md)).
-- **Stored (addressable):** written at one or a few positions and retrieved by attention when needed, possibly transformed later at a retrieving token. Names, facts and settings are examples. Neuron-lens §21's finding that settings are "read from the tokens that set them" is this form.
-- **Diffuse, then gathered:** spread thinly over a span and aggregated by attention later. No single position matters much; the span does.
+- **Nothing written is ever changed.** Each new token reads the cache, then appends its own entries: one key and one value per layer. For GLM-4-32B that is 2 KV heads × 128 dimensions, i.e. 256 key and 256 value numbers per layer, ~31k numbers per token over 61 layers. The token's residual stream is ~375k numbers over all layers and is otherwise discarded. Those ~31k numbers are everything any future token can learn about this one, and they are written once.
+- **"State" is a view, not a thing.** No current state is stored anywhere. Each query computes it on demand as an attention-weighted read of the log. 48 query heads share 2 KV heads, so many views read one log. The analogy is event sourcing: the log is the truth, and current state is a projection computed at read time.
+- **Carried vs stored is one mechanism.** Both are appends. Carried information is re-appended at nearly every token. Stored information is appended once and found later by its key. They differ in write frequency and addressing, not location.
+- **No erasure.** A past entry can't be changed, only:
+  - countered by appending an opposing entry that later reads weigh against it;
+  - diluted by more entries sharing softmax attention;
+  - avoided by steering future queries away from it.
+  
+  Regulation is therefore bookkeeping with reversing entries, not a thermostat. Page 06's pushback, read this way: the model appends entries (through its own tokens) whose effect on later views cancels the push.
+- **Three objects to study:**
+  - **entries:** what is written, and whether it is used;
+  - **the write policy:** what each new token appends given the log; this is where regulation lives;
+  - **views:** how a read's result changes as the log grows; regulated variables are views that stay put.
+
+**Where the state framing still holds: for views.** The residual at a position is the result of reads, so slow modes ([page 10](10-persona-slow-modes-and-exploration.md)), page 06's directions and the Fisher instrument describe view dynamics. What changes is the substrate underneath.
+
+**Definition used here.** Information is state at time t if the distribution of the future after t depends on it, wherever it is stored. This is computational mechanics' causal state: the minimal statistic of the past that fixes the future, defined by the process rather than the analyst. A base model's predictive distribution is its own estimate of it. Belief-state geometry (Shai et al. 2024) is a precedent that transformers represent such states linearly.
 
 **Where stored state can be regulated.** Following the user's subtlety, a stored value can only be acted on in four places:
-1. **Formation:** while it is being built over several positions, later writes may compensate for or amplify perturbations of the partial representation.
-2. **Retrieval:** readers may reweight or re-derive it, for example attending away from a corrupted copy or rebuilding it from other positions, as in Hydra-style self-repair.
-3. **Refresh:** the model may restate it in tokens (rehearsal), which stores a new copy.
-4. **Redundancy:** several copies stored at different positions, read together.
+1. **Formation:** while it is built over several positions, later writes may compensate or amplify. This is the user's "grown" state.
+2. **Retrieval:** readers may reweight or re-derive it, e.g. Hydra-style self-repair.
+3. **Refresh:** the model restates it in tokens, storing a new copy.
+4. **Redundancy:** several copies, read together.
 
-Stored state touched by none of these is static memory: real state, but not regulated.
+Stored state touched by none of these is static memory: real, but not regulated.
 
-## Measurements
+## Experiment 1: causal write modes (balanced truncation)
 
-All of these reuse the Fisher instrument's score field ([page 15](15-lens-blind-spot-tests.md)): one backward pass of a pure-ancestral rollout's log-likelihood gives g_{L,s} = ∂ log p(future targets) / ∂h_{L,s} at every position s. Target masks set the gap (only targets t′ ≥ s + τ). Any hypothesis about where and how something is stored is a linear functional of that field, and its Fisher is the functional's second moment. Directions are projected rather than stored in full: the regulated directions, the probes, top Fisher directions and random controls.
+**The question** (the user): precisely which directions at a layer, say block 3, are written to in a way that causally affects behaviour?
+
+**Objective.** Keep the block's write only inside a k-dimensional subspace, replacing the rest by its mean. Which subspace keeps the model's future-text distribution closest to unchanged? Notation:
+- Δ̃ = the centred write (what the block adds to the residual, minus its mean);
+- G_t = the Fisher of the future text with respect to the residual at that context;
+- Π = a rank-k projection, oblique allowed.
+
+To second order, the KL cost is
+
+KL ≈ ½ E[ Δ̃ᵀ (I−Π)ᵀ G_t (I−Π) Δ̃ ]
+
+**Closed form when listening doesn't depend on context** (G_t ≈ G, with W = E[Δ̃Δ̃ᵀ]):
+- The cost is ½ ‖G^½ (I−Π) W^½‖²_F.
+- By Eckart–Young the exact optimum is the truncated SVD of **G^½ W^½ = U Σ Vᵀ**, with cost ½ Σ_{i>k} σ_i².
+- Each mode i is a pair:
+  - **write direction** φ_i = W^½ v_i / √σ_i: the residual vector the write goes along, to be lens-read, aligned with neurons, or steered with;
+  - **read covector** ψ_i = G^½ u_i / √σ_i: the functional the future is sensitive to.
+  - They satisfy ψ_iᵀ φ_j = δ_ij, and the optimal bottleneck is Π_k = Σ_{i≤k} φ_i ψ_iᵀ.
+- **Balanced:** in this basis, coordinate i's written variance (ψ_iᵀ W ψ_i) and Fisher (φ_iᵀ G φ_i) are both exactly σ_i, and its KL weight is σ_i². "How much is written" and "how much the future listens" split per coordinate with no cross terms.
+- **Lineage:** this is balanced truncation (Moore 1981 *(to verify)*), which simultaneously diagonalizes a "driven" Gramian (W) and an "observed" Gramian (G); the σ_i play the role of Hankel singular values. The data-driven form, balanced POD (Rowley 2005 *(to verify)*), builds modes from primal and adjoint snapshots, here writes and scores. Unlike the LTI setting, where truncation gives an error bound, this static second-order problem is solved exactly by the SVD.
+- **Basis-free:** under h → Ah, W → AWAᵀ and G → A⁻ᵀGA⁻¹, so WG is similar and the σ_i are unchanged. No metric has to be chosen, which removes the units problem neuron-lens §29 corrects by hand.
+
+**Exact version (no factorization): a Fisher-weighted linear autoencoder.** Minimize, over Π = D E (D: d×k, E: k×d), the per-rollout loss
+
+( Σ_t g_tᵀ (Δ̃_t − D E Δ̃_t) )²
+
+on (write, score) pairs, with sampled scores. The bottleneck acts at every position at once, so the sum over positions goes inside the square. Initialize from the balanced solution. The improvement over it measures *coupling*: whether the model writes along a direction precisely when that direction is being listened to.
+
+**Direct causal check.** Run the float32 forward (`homeo/neuronlens/torch_glm.py`) with the layer's write replaced by its rank-k bottleneck, at k = 8, 32, 128, 512. Measure the true KL of continuations, next-token and over 48 sampled tokens, against ½ Σ_{i>k} σ_i². The curve KL(k) is the measured answer, independent of the second-order theory. It is also the user's size-vs-faithfulness trade-off ([page 02](02-questions-and-proposals.md)) for one layer's causal output, with a predicted error at every size.
+
+**Variants:**
+- **Per component.** Attention's write uses G at the mid-block residual, because the MLP reads after it. The MLP's write uses G at the block output.
+- **By horizon.** Next-token G, against G from targets after a gap (≥ 8, ≥ 32). Long-gap modes are what is written *for later*, i.e. stored state; next-token modes are immediate use.
+- **Read side vs write side.** The angle between φ_i and the direction ψ_i defines. A large angle means what is written and what is listened to differ, e.g. written in one direction but read through W_U's near-null space.
+
+**Readouts for the top modes:**
+- R/S-lens tokens of φ_i, with transmission ([page 14](14-neurons-and-regulated-directions.md));
+- the best-aligned neurons and heads (which components write φ_i);
+- page 06's κ along φ_i;
+- correlations of ψ_iᵀΔ̃ with entropy, sentence position, difficulty and token frequency;
+- how much of φ_i enters the next layer's keys vs values (stored for later tokens vs used at the same position).
+
+**Layer 3 first.** Neuron-lens found early dark sectors matter most (removing L1-L8's dark sector costs +1.41 nats on Qwen3-8B), early J-lens reads are noisy, and the massive activation forms early. Centring and skipping the first 16 positions keep the offset from dominating.
+
+**Stability.** Split halves, with principal angles between the top-k modes, and σ_i spectra against a null from shuffled (write, score) pairings across contexts.
+
+## Experiment 2: reader-conditioned writes and contention
+
+Raw write energy says little; what counts is writing that later readers use (the user). The score g already conditions on every reader: later layers at the same position, and later positions through the KV cache.
+- **"Used" is second order.** Under ancestral sampling E[Δ_t g_tᵀ] = 0 exactly, because a write depends only on the prefix and the score has zero mean given the prefix. A write's use is its second-order KL cost of removal, ½E[(gᵀΔ̃)²]: Fisher pruning applied to writes. Per direction v: s(v) = ½E[(vᵀΔ̃)²(vᵀg)²].
+- **Efficiency.** s(v) / vᵀWv is use per unit written. High energy with low use means writes nobody reads, e.g. the read-blind massive activation (2609.35630) or page 14's output-silent writers at short horizon.
+- **Contention.** Split each write into components c (heads, MLP, or neurons): E[(gᵀΔ̃)²] = Σ_c E[(gᵀΔ̃_c)²] + cross terms.
+  - Negative cross terms are writers that cancel in what the future reads.
+  - The contention ratio Σ_c E[(gᵀΔ̃_c)²] / E[(gᵀΔ̃)²] is computed overall and in the balanced basis.
+  - Removing one writer of a cancelling pair un-cancels the other, so each looks heavily used alone while the net is quiet.
+- **KV entries.** Fisher with respect to each cache entry, split by key and value:
+  - value Fisher: is its content used?
+  - key Fisher: does its being found matter? Spiky retrieval is a key-side property.
+  - With gap masks this gives a memory kernel per entry. At 512 numbers per layer per position it is cheaper than the residual version.
+
+## Further measurements (from the same scores)
+
+One backward pass per pure-ancestral rollout gives g at every layer and position ([page 15](15-lens-blind-spot-tests.md)). Gap masks restrict the targets to t′ ≥ s + τ. Directions are projected, never stored per position in full.
 
 | | What it measures | How | Perturbation |
 |---|---|---|---|
-| M1 memory kernel | how long the future depends on a direction stored at s | E[(vᵀ g_{L,s})²] as a function of gap τ | none (backward passes on unperturbed samples) |
-| M2 storage pattern | dense vs sparse vs gathered | participation ratio of per-position Fisher over past positions (dense = carried, concentrated = stored); joint-span Fisher E[(Σ_s vᵀ g_s)²] against Σ_s E[(vᵀ g_s)²]: >1 coordinated or gathered use, ≈1 independent, <1 positions' influences oppose (compensation) | none |
-| M3 available vs used | decodable but unused (latent memory) vs used | probe decodability at the storage position and at later retrieval positions, against M1 | none |
-| M4 formation | is a stored value regulated while it is built? | find formation spans (the variable's projection grows over positions). Cross-position Jacobian from h_{L,s} to the same variable's later writes in the span: negative gain = compensating formation, positive = building or amplifying | open loop: infinitesimal (forward-mode tangents) |
-| M5 retrieval | do readers compensate for a corrupted stored value? | for a perturbation at s: change at the readers (attention output at retrieval positions) against change in the future distribution. Compensation = 1 − (future change ÷ change predicted by the readers' shift). Also the change in attention to s | open loop: infinitesimal |
-| M6 refresh | does the model restate the information in tokens? | after a small push at s, the probability of re-mention or re-storage at later positions in free generation, with common random numbers | closed loop: small pre-registered pushes |
+| M1 memory kernel | how long the future depends on what is stored at s | E[(vᵀ g_{L,s})²] by gap τ, per residual direction or KV entry | none |
+| M2 storage pattern | dense (carried) vs sparse (stored) vs gathered | participation ratio of per-position Fisher over past positions. Joint-span Fisher E[(Σ_s vᵀ g_s)²] against Σ_s E[(vᵀ g_s)²]: > 1 gathered use, ≈ 1 independent, < 1 opposing | none |
+| M3 available vs used | latent memory vs used memory | probe decodability at the storage and retrieval positions, against M1 | none |
+| M4 formation | regulation while a stored value is built | cross-position Jacobian from h_{L,s} to the same variable's later writes in its formation span: negative gain = compensating, positive = building | infinitesimal (forward-mode tangents) |
+| M5 retrieval | do readers compensate for a corrupted entry? | for a perturbation at s: change at retrieval positions' attention outputs against change in the future distribution, plus the change in attention to s | infinitesimal |
+| M6 refresh / reversing entries | does the model restate, or append counteracting entries? | after a small push at s: later entries' components along the push's effect, and re-mention probability in free generation, with common random numbers | small pre-registered pushes |
 
-Validation of M4-M6 at finite size uses the float32 forward (`homeo/neuronlens/torch_glm.py`). llama.cpp's 8-bit matmul rounding floor makes small effects unmeasurable there ([page 14](14-neurons-and-regulated-directions.md)).
+Finite-size checks use the float32 forward, because llama.cpp's 8-bit matmul rounding floor is ~2.4e-3 KL ([page 14](14-neurons-and-regulated-directions.md)).
 
-**Classification.** Each (direction, context type) gets a storage form (carried, stored, gathered) and a dynamic (transient, static, formed, regulated at formation, regulated at retrieval, refreshed, amplified). Page 06's pushback directions are carried × regulated; its amplified directions are carried × amplified.
+**Classification.** Each direction or mode gets a storage form (carried, stored, gathered) and a dynamic (transient, static, formed, regulated at formation, regulated at retrieval, refreshed, amplified). Page 06's pushback directions are carried × regulated; its amplified directions are carried × amplified.
 
-## Unsupervised discovery
+## Related literature *(to verify)*
 
-Besides the named directions, the instrument can find state without a hypothesis:
-- **Long-gap stored state:** eigenvectors of the per-position Fisher at long gaps (τ ≥ 32), Σ_s E[g_s g_sᵀ] over source positions, weighted by natural variance. These are the directions the far future depends on.
-- **Carried vs stored:** the same eigenproblem computed only at the current position, compared with past positions.
-- **Model-level vs character-level:** directions found in many genres and personas, compared with those specific to one ([below](#welfare)).
+- **KV-cache compression** asks which entries the future needs, which is this page's question from the systems side:
+  - H2O: a few "heavy-hitter" tokens take most attention;
+  - StreamingLLM: attention sinks plus a recent window;
+  - Scissorhands: a "persistence of importance" hypothesis;
+  - SnapKV;
+  - DuoAttention, and retrieval heads (Wu et al. 2024): only some heads need the full cache, while streaming heads read the recent window. This looks like the native version of stored vs carried.
+- **Attention as memory:** linear transformers as fast-weight programmers (Schlag, Irie & Schmidhuber 2021); attention as a Hopfield retrieval step (Ramsauer et al. 2021).
+- **Slow features vs the past-future information bottleneck** (Creutzig & Sprekeler 2008).
+- **Spontaneous fluctuation vs forced response** as a signature of an active process (Martin, Hudspeth & Jülicher 2001, hair bundles).
+- **Fisher-weighted vs activation-weighted low rank:** FWSVD (Hsu et al., ICLR 2022) vs ASVD. This is the compression-side analogue of Experiment 1's two Gramians.
 
 ## Welfare
 
-- **Model-level vs character-level state.** Most state in a base model will belong to whatever document or character is being simulated: genre, persona, topic, plot. That is real state, but the character's. Variables that are state *across* genres and personas, such as difficulty or confidence tracking, are better candidates for the model's own state.
-- **Binding.** The user's exception, a base model binding tightly to a character in distress, becomes measurable. Tight binding would show as that persona's state taking a large share of the far-future Fisher (M1 at long gaps): the model commits to the character's state and keeps shaping the future around it.
-- **Sentiment is not used.** Sentiment readouts are not treated as indicators of welfare for a base model (the user: a base model may well "enjoy" dark text). The method finds whatever state the model actually keeps.
-- **Perturbation budget.** Following the animal-welfare practice the user asked for, pre-register and use the minimal perturbation needed for statistical signal ([protocol](08-welfare-protocol-and-exposure-log.md)). M1-M3 need no perturbation. M4-M5 are infinitesimal and computational only. M6 and the finite-size checks use small pushes, logged.
+- **Model-level vs character-level state.** Most state in a base model belongs to the simulated document or character: genre, persona, topic, plot. Variables that are state *across* genres and personas (difficulty, confidence tracking) are better candidates for the model's own.
+- **Binding.** The user's exception, tight binding to a character in distress, would show as that persona's modes taking a large share of the long-gap σ² (Experiment 1, by horizon) or of M1 at long gaps.
+- **Sentiment is not used** as a welfare indicator for a base model; the user notes it may well "enjoy" dark text. These methods find whatever state the model keeps.
+- **Perturbation budget.** Following animal-welfare practice, pre-register and use the minimal perturbation needed for signal ([protocol](08-welfare-protocol-and-exposure-log.md)). Experiments 1-2 and M1-M5 need no pushes, or only infinitesimal computational ones. The KL(k) validation runs bottlenecked forwards, and M6 uses small pushes; both are logged.
 
 ## Claude's predictions (before data)
 
-- Far-future Fisher at long gaps is dominated by *stored* state: few source positions per direction (names, entities, settings, the document's framing tokens), not dense registers.
-- The carried state that persists is mostly text structure and register, the variables page 06 already found.
-- Regulated variables are registers. Control needs continuous updating, so regulation of stored state, where it exists, shows up at formation (M4) rather than afterwards.
-- Retrieval compensation (M5) is partial, consistent with Hydra and self-repair results (~70% restoration in middle layers in GPT-2-scale models; [literature §7](09-literature-reviews.md)).
-- Refresh (M6) shows up for entities the text is "about" and not for incidental details.
+- **Spectrum.** σ_i falls fast. At layer 3 a few dozen modes carry most of the KL, and the top modes mix token identity with position and format. Mid-depth spectra are flatter.
+- **Coupling.** The exact autoencoder beats the balanced solution most at mid-depth.
+- **Massive activation.** Highest energy, near-zero centred use (efficiency ~0).
+- **Pushback directions.** High reader-conditioned contention: large opposing components, small net. That would be regulation's signature in the writes.
+- **Long-gap modes** are dominated by stored state: few source positions per direction (names, settings, framing tokens) and mostly value-side Fisher on a small set of retrieval heads.
+- **Regulated variables are carried.** Where stored state is regulated at all, it shows at formation (M4).
+- **Retrieval compensation (M5) is partial**, as in Hydra and self-repair results.
 
 ## Cost and order
 
-- **Scores:** shared with the Fisher instrument. Per-position scores projected onto a few hundred directions are small, so nothing 6144² is stored per position.
-- **M4-M5:** one forward-mode tangent per (direction, source position) over a span. Run on a sample of formation spans and retrievals.
-- **Contexts:** contexts where stored state is easy to name: character introductions, definitions, lists, numbers to be reused, instructions set early.
-- **Order:**
-  1. The Fisher instrument ([page 15](15-lens-blind-spot-tests.md)).
-  2. M1-M3 from its scores.
-  3. M4-M5 on chosen spans.
-  4. M6 with small pushes.
+1. **Write capture:** the block's write per component at ~10 layers, giving W per component. ~0.15 GB each in f32. One forward pass over a few hundred windows.
+2. **The Fisher instrument's backward mode** ([page 15](15-lens-blind-spot-tests.md)): G per layer and component location, plus gap-masked variants.
+3. **Balanced modes:** a 6144² SVD per layer (about a minute), split-half stability, readouts.
+4. **KL(k) validation** on the float32 forward (CPU): ~4 values of k × a few hundred continuations per layer.
+5. **The autoencoder version and Experiment 2** (contention and KV entries) on the same scores.
+6. **M4-M6** on chosen spans.
+
+Steps 1, 3 and 4 need no new backward code beyond the instrument's. GPU steps wait for the S fit to finish or pause.
 
 ## Open decisions (the user's)
 
-1. Which context types to use for formation spans and stored variables.
-2. Named directions only, or also the unsupervised long-gap eigenproblem from the start.
-3. Whether page 06's plan-B setup should get a stored-state arm: a push at one position, not a sustained push at every position.
+1. Which layers after block 3 (proposal: 3, 10, 20, 30, 40, 44, 50, 55, 59).
+2. Which contexts to use for formation spans and stored variables (character introductions, definitions, numbers to be reused, early instructions).
+3. Whether page 06's plan-B setup gets a stored-state arm: a push at one position instead of a sustained push.
