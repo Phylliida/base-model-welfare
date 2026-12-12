@@ -68,6 +68,10 @@ KL ≈ ½ E[ Δ̃ᵀ (I−Π)ᵀ G_t (I−Π) Δ̃ ]
 - **Lineage:** this is balanced truncation (Moore 1981 *(to verify)*), which simultaneously diagonalizes a "driven" Gramian (W) and an "observed" Gramian (G); the σ_i play the role of Hankel singular values. The data-driven form, balanced POD (Rowley 2005 *(to verify)*), builds modes from primal and adjoint snapshots, here writes and scores. Unlike the LTI setting, where truncation gives an error bound, this static second-order problem is solved exactly by the SVD.
 - **Basis-free:** under h → Ah, W → AWAᵀ and G → A⁻ᵀGA⁻¹, so WG is similar and the σ_i are unchanged. No metric has to be chosen, which removes the units problem neuron-lens §29 corrects by hand.
 
+**Precedent in this project.** Page 06's loop-capacity bound, |κ(u)| ≤ σ_u √I_F,u ("effector times sensor", 2026-10-18, `homeo/ident_capacity.py`), and its greedy capacity basis (`homeo/score_capbasis.py`) are the closed-loop version of the same driven-times-observed structure.
+- **What "driven" means differs.** There it was the state's natural variance, moved through sampled tokens, and directions were ranked by a greedy argmax of the product with a certificate. Here it is the block's write covariance within the forward pass, with the exact SVD optimum, a causal objective and a direct validation.
+- **Direct comparison.** Do the top balanced write modes at layer 40 coincide with page 06's capacity basis (principal angles)? Agreement would mean the within-pass writes and the closed-loop regulation select the same directions.
+
 **Exact version (no factorization): a Fisher-weighted linear autoencoder.** Minimize, over Π = D E (D: d×k, E: k×d), the per-rollout loss
 
 ( Σ_t g_tᵀ (Δ̃_t − D E Δ̃_t) )²
