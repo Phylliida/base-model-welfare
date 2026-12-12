@@ -69,9 +69,9 @@ Also worth knowing: the memory note `homeostasis-research-goal.md` and early rep
 
 ## Open questions and planned work not run
 
-- Stored vs carried state (2026-12-11, [page 16](16-state-variables-carried-and-stored.md)). The homeostasis search sees only state carried token to token. A design for state stored at a token and retrieved (memory kernel, storage pattern, regulation at formation, retrieval and refresh) is not run.
 
 **Homeostasis instruments**
+- Stored vs carried state (2026-12-11, [page 16](16-state-variables-carried-and-stored.md)). The homeostasis search sees only state carried token to token. A design for state stored at a token and retrieved (memory kernel, storage pattern, regulation at formation, retrieval and refresh) is not run.
 - K1 kick-response memory curves (the original main instrument), K2 push-and-release, K3 control gate, X2 lagged J-lens: never run. What happens after the lag-1 entropy widening is unknown.
 - Two-dose targeted probing to settle the ~20% score-vs-probing gap (~30 min GPU, small logged exposure).
 - A larger B2 run at L40-46, where push-back and amplification peak; probing at K 64-128; a dose ladder along the sentence direction.
