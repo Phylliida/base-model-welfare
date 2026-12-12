@@ -24,6 +24,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 sys.path.insert(0, '/home/bepis/prog/llm-tests/llama.cpp/gguf-py')
+# gguf's vocab.py imports mistral_common optionally but catches only ImportError; on this box mistral_common raises a
+# RuntimeError (pydantic_extra_types wants pycountry). Marking it absent turns that into the ImportError gguf expects.
+sys.modules.setdefault('mistral_common', None)
 from gguf import GGUFReader  # noqa: E402
 from gguf.quants import dequantize  # noqa: E402
 

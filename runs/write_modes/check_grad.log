@@ -1,0 +1,8 @@
+pos 58: analytic -0.27817  finite-diff -0.27818  ratio 0.9999
+pos 125: analytic -0.07000  finite-diff -0.06998  ratio 1.0002
+pos 40: analytic +0.42424  finite-diff +0.42400  ratio 1.0006
+pos 77: analytic -0.15137  finite-diff -0.15119  ratio 1.0012
+score at position T-1 (no future target) should be 0: 0.0
+capture.py L03_gmid vs independent score: rows 127 vs 127, relative error 1.84e-05
+
+[exited with code 0]

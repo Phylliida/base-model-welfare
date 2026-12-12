@@ -66,6 +66,12 @@ class GLM:
     def block_parts(self, l: int, h):
         """Block l's two residual writes (attention after post_attention_norm, MLP after post_ffw_norm; the block's
         output is h + att + mlp), the MLP activation a [T, F] and the post_ffw_norm scale per position [T]."""
+        att = self.attn_write(l, h)
+        mlp, a, spf = self.mlp_write(l, h + att)
+        return att, mlp, a, spf
+
+    def attn_write(self, l: int, h):
+        """Attention's residual write of block l (after post_attention_norm), from the block's input h."""
         w, T = self.w[l], h.shape[0]
         x = rms_norm(h, w['attn_norm'])
         q = (x @ w['attn_q'].T).view(T, H, HD)
@@ -77,13 +83,18 @@ class GLM:
         s = torch.einsum('qkjd,tkd->kjqt', qg, k) / HD ** 0.5
         s = s.masked_fill(torch.triu(torch.ones(T, T, dtype=torch.bool), 1), float('-inf'))
         z = torch.einsum('kjqt,tkd->qkjd', s.softmax(-1), v).reshape(T, D)
-        att = rms_norm(z @ w['attn_output'].T, w['post_attention_norm'])
-        y = rms_norm(h + att, w['ffn_norm'])
+        return rms_norm(z @ w['attn_output'].T, w['post_attention_norm'])
+
+    def mlp_write(self, l: int, mid):
+        """The MLP's residual write of block l (after post_ffw_norm) from the mid-block residual mid = h + att, with
+        the activation a [T, F] and the post_ffw_norm scale per position [T]."""
+        w = self.w[l]
+        y = rms_norm(mid, w['ffn_norm'])
         gu = y @ w['ffn_up'].T
         a = torch.nn.functional.silu(gu[:, :F]) * gu[:, F:]
         mr = a @ w['ffn_down'].T
         spf = torch.rsqrt(mr.pow(2).mean(-1) + EPS)
-        return att, mr * spf[:, None] * w['post_ffw_norm'], a, spf
+        return mr * spf[:, None] * w['post_ffw_norm'], a, spf
 
     def embed(self, tokens):
         return self.emb[torch.as_tensor(tokens, dtype=torch.long)]
